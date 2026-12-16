@@ -86,7 +86,7 @@ function Get-SaveProblem {
     # is complete. Minecraft 26.3 logs each dimension but no longer "All dimensions are saved".
     param([string]$Log)
     # The whole boot counts: the game does not write a chunk again at the stop when its write failed.
-    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save level.*|Exception (stopping the server|closing the level).*')
+    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save (level|player data).*|Could not save data.*|Exception (stopping the server|closing the level).*')
     if ($failure.Success) { return "failed to save the world: $($failure.Value.Trim())" }
     $stop = $Log.LastIndexOf('Stopping server')
     if ($stop -lt 0) { return 'did not log that it was stopping.' }
