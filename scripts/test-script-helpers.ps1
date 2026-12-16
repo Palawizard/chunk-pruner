@@ -299,7 +299,11 @@ try {
     $lastDimension = $log263.LastIndexOf('Saving chunks for level')
     $boot263.Log = $log263.Substring(0, $lastDimension)
     Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
-    Test-Boot @{ Log = "$bootLog[12:00:00] [Server thread/ERROR]: Failed to save chunk 1,2" } @('*failed to save the world when it stopped: Failed to save chunk 1,2') 'fails a server that could not save a chunk'
+    foreach ($failure in 'Failed to save chunk 1,2', 'Failed to store chunk [1, 2]', 'Failed to save level /server/smokeworld', 'Exception stopping the server') {
+        # Before the stop command, as after a `save-all flush`: the rest of the log looks normal.
+        $failedLog = $bootLog.Replace('[16Dec2026 11:51:54.292]', "[12:00:00] [Server thread/ERROR]: $failure`n[16Dec2026 11:51:54.292]")
+        Test-Boot @{ Log = $failedLog } @("*failed to save the world: $([System.Management.Automation.WildcardPattern]::Escape($failure))") "fails a server that logged: $failure"
+    }
     Test-Boot @{ Killed = $true; ExitCode = 137 } @('*did not exit in time after the stop command*') 'fails a server killed after the stop command'
     Test-Boot @{ Killed = $true; ExitCode = $null } @('*did not exit in time*', '*still running after being killed*') 'reports a server that survived the kill'
     Test-Boot @{ ExitCode = 1 } @('*exited with code 1 after the stop command*') 'fails a non-zero exit code'
