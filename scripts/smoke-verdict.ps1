@@ -32,8 +32,9 @@ function Get-SmokeProblems {
     $saveProblem = Get-SaveProblem $Log
     if ($saveProblem) { "it $saveProblem" }
     # The mod's own messages, with its logger name (Forge, NeoForge) or without (Fabric), the loader's
-    # about its resources (pack.mcmeta) or its JAR, and Mixin's about its config or refmap.
-    $aboutMod = '/(WARN|ERROR|FATAL)\].*(\[chunkpruner/|Chunk Pruner:|mod:chunkpruner|chunkpruner\.(mixins|refmap)\.json|chunk-pruner-[0-9.]+-(forge|fabric|neoforge)-)'
+    # about its resources (pack.mcmeta) or its JAR, Mixin's about its config or refmap, and the mod's
+    # frames in a stack trace someone else logged.
+    $aboutMod = '/(WARN|ERROR|FATAL)\].*(\[chunkpruner/|Chunk Pruner:|mod[:/]chunkpruner|chunkpruner\.(mixins|refmap)\.json|chunk-pruner-[0-9.]+-(forge|fabric|neoforge)-)|^\s+at .*\bfr\.palawi\.chunkpruner\.'
     $warnings = @($Log -split "`r?`n" | Where-Object { $_ -match $aboutMod } | ForEach-Object { $_.Trim() } | Select-Object -Unique)
     if ($warnings.Count -gt 0) { "it logged warnings or errors about the mod:$([Environment]::NewLine)$($warnings -join [Environment]::NewLine)" }
 }

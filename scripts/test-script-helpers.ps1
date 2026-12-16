@@ -313,6 +313,8 @@ try {
         '[12:00:00] [Server thread/ERROR]: Chunk Pruner: nothing ran at this startup: the world is open in another program.'
         '[16Dec2026 12:00:00.000] [Server thread/WARN] [chunkpruner/]: the config file is not valid'
         '[16Dec2026 12:00:00.000] [main/WARN] [net.minecraft.server.packs.repository.Pack/]: Missing metadata in pack mod:chunkpruner'
+        '[16Dec2026 12:00:00.000] [main/WARN] [net.minecraft.server.packs.repository.Pack/]: Error reading optional pack metadata for mod/chunkpruner, attempting fallback type'
+        '    at TRANSFORMER/chunkpruner@0.1.0/fr.palawi.chunkpruner.mc.ChunkPrunerMod.onServerStarting(ChunkPrunerMod.java:1)'
         '[16Dec2026 12:00:00.000] [main/WARN] [net.minecraftforge.resource.ResourcePackLoader/CORE]: Could not find resource pack for mod file chunk-pruner-26.3-forge-0.1.0.jar'
         "[12:00:00] [main/WARN]: Reference map 'chunkpruner.refmap.json' for chunkpruner.mixins.json could not be read."
     )
