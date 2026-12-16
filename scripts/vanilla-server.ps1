@@ -48,9 +48,10 @@ function Install-VanillaServer {
 }
 
 function Write-VanillaServerConfig {
+    # The servers run in offline mode: only this machine can join them or reach their RCON port.
     param([string]$ServerDir, [string[]]$Properties)
     Set-Content -LiteralPath (Join-Path $ServerDir 'eula.txt') -Value 'eula=true' -Encoding ascii
-    Set-Content -LiteralPath (Join-Path $ServerDir 'server.properties') -Value $Properties -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $ServerDir 'server.properties') -Value (@('server-ip=127.0.0.1') + $Properties) -Encoding ascii
 }
 
 function Start-VanillaServer {

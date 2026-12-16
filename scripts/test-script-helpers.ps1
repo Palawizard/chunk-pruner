@@ -3,6 +3,7 @@
 # with both. It starts no Minecraft server and writes only in a temporary folder.
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'vanilla-server.ps1')
 
 $failures = 0
 function Assert-That {
@@ -97,6 +98,14 @@ try {
     Assert-That (($log -match 'to stdout') -and ($log -match 'to stderr')) 'Install-InstallerServer logs stdout and stderr'
     $message = Get-ErrorMessage { Install-InstallerServer -Url 'https://example.invalid/installer.jar' -JavaExe (New-FakeJava $dir 3) }
     Assert-That ($message -like 'installServer failed (exit code 3)*') 'Install-InstallerServer fails on a non-zero exit code'
+
+    # Every server of the scripts is written by Write-VanillaServerConfig, the smoke test's included.
+    Write-VanillaServerConfig -ServerDir $dir -Properties 'server-port=1', 'online-mode=false'
+    $written = @(Get-Content -LiteralPath (Join-Path $dir 'server.properties'))
+    Assert-That (($written -contains 'server-ip=127.0.0.1') -and ($written -contains 'server-port=1')) 'Write-VanillaServerConfig binds the server to the loopback address'
+    $others = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File | Where-Object { $_.Name -notin 'vanilla-server.ps1', 'test-script-helpers.ps1' } |
+            Select-String -SimpleMatch 'server.properties' | ForEach-Object { $_.Filename })
+    Assert-That ($others.Count -eq 0) "no other script writes server.properties ($($others -join ', '))"
     # CI shells end with 'exit $LASTEXITCODE': the 3 above is not the result of these tests.
     $global:LASTEXITCODE = 0
 } finally {

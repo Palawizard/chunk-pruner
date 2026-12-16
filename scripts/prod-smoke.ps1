@@ -94,8 +94,7 @@ function Get-InstallerLaunchArgs {
 }
 
 function Write-ServerConfig {
-    Set-Content -LiteralPath (Join-Path $serverDir 'eula.txt') -Value 'eula=true' -Encoding ascii
-    Set-Content -LiteralPath (Join-Path $serverDir 'server.properties') -Encoding ascii -Value (@(
+    Write-VanillaServerConfig -ServerDir $serverDir -Properties (@(
         'online-mode=false'
         "server-port=$ServerPort"
         'enable-rcon=true'
