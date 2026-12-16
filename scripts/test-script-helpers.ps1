@@ -189,6 +189,41 @@ try {
     $noNeoForge = @($bands | Where-Object { @(Get-LoaderNames $_) -notcontains 'neoforge' })[0].id
     Assert-That ($null -eq (Get-ErrorMessage { Assert-BandSelection })) 'Assert-BandSelection accepts no filter'
     Assert-That ($null -eq (Get-ErrorMessage { Assert-BandSelection -OnlyBands $bands[0].id, $bands[1].id -OnlyLoaders 'forge' })) 'Assert-BandSelection accepts bands and a loader they have'
+    # prod-smoke-all.ps1 on a copy of what it reads, with a stand-in for the smoke test that counts
+    # its runs, and edits a script during the run when edit-during-run.txt exists.
+    $copy = Join-Path $dir 'cache'
+    $bandId = @((Get-VersionMatrix).bands)[0].id
+    $jarName = "$($loader.artifact)-$((Get-ModProperties)['mod_version']).jar"
+    foreach ($folder in 'scripts', 'testmod/join-bot', 'versions', "$($loader.path)/build/libs") { New-Item -ItemType Directory -Path (Join-Path $copy $folder) -Force | Out-Null }
+    foreach ($file in (Get-SmokeInputs $loader) + (Join-Path $PSScriptRoot 'prod-smoke-all.ps1')) {
+        Copy-Item -LiteralPath $file -Destination (Join-Path $copy $file.Substring($ProjectRoot.Length + 1))
+    }
+    Set-Content -LiteralPath (Join-Path $copy 'scripts/prod-smoke.ps1') -Encoding ascii -Value @(
+        'param([string]$BandId, [string]$Loader, [switch]$SkipBuild)'
+        '$root = Split-Path -Parent $PSScriptRoot'
+        'Add-Content -LiteralPath (Join-Path $root "runs.txt") -Value "$BandId/$Loader"'
+        'if (Test-Path -LiteralPath (Join-Path $root "edit-during-run.txt")) { Add-Content -LiteralPath (Join-Path $PSScriptRoot "smoke-verdict.ps1") -Value "# edited during the run" }'
+        '$mods = Join-Path $root "build/prod-smoke/$BandId-$Loader/mods"'
+        'New-Item -ItemType Directory -Path $mods -Force | Out-Null'
+        "Copy-Item -LiteralPath (Join-Path `$root '$($loader.path)/build/libs/$jarName') -Destination `$mods"
+    )
+    $jar = Join-Path $copy "$($loader.path)/build/libs/$jarName"
+    Set-Content -LiteralPath $jar -Encoding ascii -Value 'jar'
+    function Get-SmokeRunCount {
+        & (Join-Path $copy 'scripts/prod-smoke-all.ps1') -SkipBuild -OnlyBands $bandId -OnlyLoaders 'forge' 6>$null
+        return @(Get-Content -LiteralPath (Join-Path $copy 'runs.txt')).Count
+    }
+    Assert-That (((Get-SmokeRunCount) -eq 1) -and ((Get-SmokeRunCount) -eq 1)) 'prod-smoke-all.ps1 skips what already passed'
+    Add-Content -LiteralPath (Join-Path $copy 'scripts/smoke-scenarios.ps1') -Value '# edited'
+    Assert-That ((Get-SmokeRunCount) -eq 2) 'prod-smoke-all.ps1 tests again after a change to a smoke script'
+    Add-Content -LiteralPath (Join-Path $copy "$($loader.path)/gradle.properties") -Value 'forge_version=0'
+    Assert-That ((Get-SmokeRunCount) -eq 3) 'prod-smoke-all.ps1 tests again after a change to the loader version'
+    Set-Content -LiteralPath (Join-Path $copy 'edit-during-run.txt') -Encoding ascii -Value ''
+    Set-Content -LiteralPath $jar -Encoding ascii -Value 'other jar'
+    Assert-That ((Get-SmokeRunCount) -eq 4) 'prod-smoke-all.ps1 tests again after a change to the JAR'
+    Remove-Item -LiteralPath (Join-Path $copy 'edit-during-run.txt')
+    Assert-That ((Get-SmokeRunCount) -eq 5) 'prod-smoke-all.ps1 tests again after a script was edited during the run'
+
     Assert-That ((Get-ErrorMessage { Assert-BandSelection -OnlyBands $bands[0].id, 'nope' }) -like "Unknown band 'nope'*") 'Assert-BandSelection refuses an unknown band'
     Assert-That ((Get-ErrorMessage { Assert-BandSelection -OnlyBands $noNeoForge -OnlyLoaders 'neoforge' }) -like 'No band has the loader*') 'Assert-BandSelection refuses a filter that selects nothing'
     foreach ($entryPoint in 'prod-smoke-all.ps1', 'build-all-version-bands.ps1', 'check-release-artifacts.ps1') {
