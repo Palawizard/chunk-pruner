@@ -42,7 +42,7 @@ function New-FakeJava {
 }
 
 # A fake RCON server for a background runspace. It accepts the login, answers 'pong' to each
-# command and counts both. 'drop-first' closes the first connection before the login answer,
+# command and counts both. 'stop' answers like a server told to stop, 'drop-first' closes the first connection before the login answer,
 # 'drop-after-command' reads the command and closes without answering, 'refuse' refuses the password.
 $fakeRconServer = {
     param($Listener, $Mode, $Stats)
@@ -85,14 +85,15 @@ $fakeRconServer = {
             if ($null -eq $commandId) { continue }
             $Stats.Commands++
             if ($Mode -eq 'drop-after-command') { continue }
-            Write-Packet $stream $commandId 'pong'
+            if ($Mode -eq 'stop') { Write-Packet $stream $commandId 'Stopping the server' } else { Write-Packet $stream $commandId 'pong' }
         } finally { $client.Close() }
     }
 }
 
 function Invoke-FakeRcon {
-    # Runs Invoke-Rcon against the fake server and returns its answer or error, and the counters.
-    param([string]$Mode, [hashtable]$RconArgs = @{})
+    # Runs Invoke-Rcon, or the action given, against the fake server and returns its answer or
+    # error, and the counters.
+    param([string]$Mode, [hashtable]$RconArgs = @{}, [scriptblock]$Action)
     $listener = New-Object System.Net.Sockets.TcpListener -ArgumentList ([System.Net.IPAddress]::Loopback), 0
     $listener.Start()
     $stats = [hashtable]::Synchronized(@{ Connections = 0; Commands = 0 })
@@ -101,7 +102,10 @@ function Invoke-FakeRcon {
     $handle = $shell.BeginInvoke()
     $result = @{ Answer = $null; Error = $null }
     try {
-        try { $result.Answer = Invoke-Rcon -Port $listener.LocalEndpoint.Port -Password 'p' -Command 'ping' -Retries 2 @RconArgs }
+        try {
+            if ($Action) { $result.Answer = & $Action $listener.LocalEndpoint.Port }
+            else { $result.Answer = Invoke-Rcon -Port $listener.LocalEndpoint.Port -Password 'p' -Command 'ping' -Retries 2 @RconArgs }
+        }
         catch { $result.Error = $_.Exception.Message }
     } finally {
         $listener.Stop()
@@ -185,10 +189,6 @@ try {
     Set-Content -LiteralPath $second -Encoding ascii -Value 'changed'
     Assert-That ($before -ne (Get-FilesKey $first, $second)) 'Get-FilesKey changes with any of the files'
 
-    $bands = @((Get-VersionMatrix).bands)
-    $noNeoForge = @($bands | Where-Object { @(Get-LoaderNames $_) -notcontains 'neoforge' })[0].id
-    Assert-That ($null -eq (Get-ErrorMessage { Assert-BandSelection })) 'Assert-BandSelection accepts no filter'
-    Assert-That ($null -eq (Get-ErrorMessage { Assert-BandSelection -OnlyBands $bands[0].id, $bands[1].id -OnlyLoaders 'forge' })) 'Assert-BandSelection accepts bands and a loader they have'
     # prod-smoke-all.ps1 on a copy of what it reads, with a stand-in for the smoke test that counts
     # its runs, and edits a script during the run when edit-during-run.txt exists.
     $copy = Join-Path $dir 'cache'
@@ -224,6 +224,10 @@ try {
     Remove-Item -LiteralPath (Join-Path $copy 'edit-during-run.txt')
     Assert-That ((Get-SmokeRunCount) -eq 5) 'prod-smoke-all.ps1 tests again after a script was edited during the run'
 
+    $bands = @((Get-VersionMatrix).bands)
+    $noNeoForge = @($bands | Where-Object { @(Get-LoaderNames $_) -notcontains 'neoforge' })[0].id
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-BandSelection })) 'Assert-BandSelection accepts no filter'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-BandSelection -OnlyBands $bands[0].id, $bands[1].id -OnlyLoaders 'forge' })) 'Assert-BandSelection accepts bands and a loader they have'
     Assert-That ((Get-ErrorMessage { Assert-BandSelection -OnlyBands $bands[0].id, 'nope' }) -like "Unknown band 'nope'*") 'Assert-BandSelection refuses an unknown band'
     Assert-That ((Get-ErrorMessage { Assert-BandSelection -OnlyBands $noNeoForge -OnlyLoaders 'neoforge' }) -like 'No band has the loader*') 'Assert-BandSelection refuses a filter that selects nothing'
     foreach ($entryPoint in 'prod-smoke-all.ps1', 'build-all-version-bands.ps1', 'check-release-artifacts.ps1') {
@@ -271,12 +275,14 @@ try {
     $result = Invoke-FakeRcon -Mode 'refuse'
     Assert-That (($result.Error -like '*refused the password*') -and ($result.Connections -eq 1) -and ($result.Commands -eq 0)) 'Invoke-Rcon stops at a refused password'
 
-    # Lines of a real boot of the smoke test (NeoForge 1.21.1, boot 3, 2026-12-16), from the mod's
-    # loaded line to the end of the save. Each case below changes one thing.
+    # Lines of real boots of the smoke test, from the mod's loaded line to the end of the save:
+    # NeoForge 1.21.1 (boot 3, 2026-12-16) and Fabric 26.3 (2026-11-26), which logs no "All
+    # dimensions are saved". Each case below changes one thing.
     $bootLog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures/neoforge-1.21.1-boot.log') -Raw
     $loadedLine = '[chunkpruner] loaded on neoforge, band 1.21-1.21.4'
     function Test-Boot {
         param([hashtable]$Change, [string[]]$Like, [string]$Name)
+        $Like = @($Like | Where-Object { $_ })
         $boot = @{ Log = $bootLog; LoadedLine = $loadedLine; Started = $true; ScenarioError = $null; RconError = $null; Killed = $false; ExitCode = 0; OutputTail = '' }
         foreach ($key in $Change.Keys) { $boot[$key] = $Change[$key] }
         $problems = @(Get-SmokeProblems @boot)
@@ -287,13 +293,21 @@ try {
     }
     Test-Boot @{} @() 'passes a clean boot'
     Test-Boot @{ Log = $bootLog.Replace('loaded on neoforge', 'starting') } @("*no '*loaded on neoforge, band 1.21-1.21.4' line*") 'fails without the loaded line'
-    Test-Boot @{ Killed = $true; ExitCode = 137 } @('*did not exit within 60 s of the stop command*') 'fails a server killed after the stop command'
-    Test-Boot @{ Killed = $true; ExitCode = $null } @('*did not exit within 60 s*', '*still running after being killed*') 'reports a server that survived the kill'
+    $log263 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures/fabric-26.3-boot.log') -Raw
+    $boot263 = @{ Log = $log263; LoadedLine = '[chunkpruner] loaded on fabric, band 26.3' }
+    Test-Boot $boot263 @() 'passes a clean boot of 26.3'
+    $lastDimension = $log263.LastIndexOf('Saving chunks for level')
+    $boot263.Log = $log263.Substring(0, $lastDimension)
+    Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
+    Test-Boot @{ Log = "$bootLog[12:00:00] [Server thread/ERROR]: Failed to save chunk 1,2" } @('*failed to save the world when it stopped: Failed to save chunk 1,2') 'fails a server that could not save a chunk'
+    Test-Boot @{ Killed = $true; ExitCode = 137 } @('*did not exit in time after the stop command*') 'fails a server killed after the stop command'
+    Test-Boot @{ Killed = $true; ExitCode = $null } @('*did not exit in time*', '*still running after being killed*') 'reports a server that survived the kill'
     Test-Boot @{ ExitCode = 1 } @('*exited with code 1 after the stop command*') 'fails a non-zero exit code'
     Test-Boot @{ Log = $bootLog.Replace('All dimensions are saved', '') } @('*did not finish saving the world*') 'fails a server that did not save its world'
     Test-Boot @{ ScenarioError = 'scenario error'; RconError = 'refused'; Killed = $true; ExitCode = 137 } @('scenario error', '*could not be stopped over RCON: refused') 'keeps the scenario error when the server cannot be stopped'
     Test-Boot @{ Started = $false; ExitCode = 1; OutputTail = 'the crash' } @('*never reached*exited with code 1*the crash') 'shows the output of a server that never started'
     Test-Boot @{ Started = $false; Killed = $true; ExitCode = 137 } @('*never reached*still starting at the timeout*') 'fails a server still starting at the timeout'
+    Test-Boot @{ Started = $false; Killed = $true; ExitCode = $null } @('*still starting at the timeout*', '*still running after being killed*') 'reports a starting server that survived the kill'
 
     $aboutMod = @(
         '[12:00:00] [Server thread/ERROR]: Chunk Pruner: nothing ran at this startup: the world is open in another program.'
@@ -303,8 +317,55 @@ try {
         "[12:00:00] [main/WARN]: Reference map 'chunkpruner.refmap.json' for chunkpruner.mixins.json could not be read."
     )
     foreach ($line in $aboutMod) {
-        Test-Boot @{ Log = "$bootLog$line" } @("*about the mod:*$([System.Management.Automation.WildcardPattern]::Escape($line))") "fails on: $line"
+        Test-Boot @{ Log = "$bootLog$line" } @("*about the mod:*$([System.Management.Automation.WildcardPattern]::Escape($line.Trim()))") "fails on: $line"
     }
+
+    # Invoke-Server on a stand-in for the server: it writes the real boot log, then exits with code 1
+    # once quit.txt exists.
+    . ([scriptblock]::Create((Get-FunctionSource 'prod-smoke.ps1' 'Invoke-Server')))
+    . ([scriptblock]::Create((Get-FunctionSource 'prod-smoke.ps1' 'Get-ServerLog')))
+    $expectedLine = $loadedLine
+    $rconPassword = 'p'
+    $TimeoutMinutes = 1
+    $quitFile = Join-Path $dir 'quit.txt'
+    $fakeServer = Join-Path $dir 'fake-server.ps1'
+    Set-Content -LiteralPath $fakeServer -Encoding ascii -Value @(
+        'param([string]$BootLog)'
+        'New-Item -ItemType Directory -Path "logs" -Force | Out-Null'
+        'Copy-Item -LiteralPath $BootLog -Destination "logs/latest.log"'
+        'for ($i = 0; $i -lt 600 -and -not (Test-Path -LiteralPath "quit.txt"); $i++) { Start-Sleep -Milliseconds 100 }'
+        'exit 1'
+    )
+    $serverArgs = @{
+        JavaExe     = (Get-Process -Id $PID).Path
+        LaunchArgs  = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$fakeServer`"", "`"$(Join-Path $PSScriptRoot 'fixtures/neoforge-1.21.1-boot.log')`"")
+        Boot        = 'a boot'
+        StopSeconds = 2
+    }
+    $result = Invoke-FakeRcon -Mode 'stop' -Action {
+        param($Port)
+        $RconPort = $Port
+        Invoke-Server @serverArgs -WhileRunning { Set-Content -LiteralPath $quitFile -Value ''; throw 'scenario failed' }
+    }
+    Assert-That (($result.Error -like '*a boot*scenario failed*exited with code 1*') -and ($result.Commands -eq 1)) "Invoke-Server reports the scenario error and the exit code ($($result.Error))"
+    Remove-Item -LiteralPath $quitFile
+    $result = Invoke-FakeRcon -Mode 'refuse' -Action { param($Port) $RconPort = $Port; Invoke-Server @serverArgs -WhileRunning { throw 'scenario failed' } }
+    Assert-That (($result.Error -like '*scenario failed*could not be stopped over RCON*') -and $script:serverProcess.HasExited) "Invoke-Server keeps the scenario error and kills a server it cannot stop ($($result.Error))"
+    $result = Invoke-FakeRcon -Mode 'stop' -Action { param($Port) $RconPort = $Port; Invoke-Server @serverArgs }
+    Assert-That (($result.Error -like '*did not exit in time*') -and $script:serverProcess.HasExited) "Invoke-Server kills and fails a server that ignores the stop command ($($result.Error))"
+
+    # Wait-ServerStopped, used by the fixture scripts, on processes that exit at once.
+    function Start-Exit([int]$Code) {
+        $exitArgs = @{ FilePath = (Get-Process -Id $PID).Path; ArgumentList = @('-NoProfile', '-Command', "exit $Code"); PassThru = $true }
+        if ($OnWindows) { $exitArgs.WindowStyle = 'Hidden' }
+        $process = Start-Process @exitArgs
+        $null = $process.Handle
+        return $process
+    }
+    Assert-That ($null -eq (Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir })) 'Wait-ServerStopped accepts a server that saved and exited with code 0'
+    Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 1) -ServerDir $dir }) -like '*exited with code 1*') 'Wait-ServerStopped fails on a non-zero exit code'
+    Set-Content -LiteralPath (Join-Path $dir 'logs/latest.log') -Encoding ascii -Value '[12:00:00] [Server thread/INFO]: Stopping server'
+    Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir }) -like '*did not save overworld*') 'Wait-ServerStopped fails without the end of the save'
 
     $shellExe = (Get-Process -Id $PID).Path
     $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }

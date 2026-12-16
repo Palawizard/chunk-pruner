@@ -79,7 +79,7 @@ function Stop-Server {
     param([System.Diagnostics.Process]$Process)
     Send-Rcon -Command 'save-all flush' -Pattern 'Saved the game' | Out-Null
     Send-Rcon -Command 'stop' -Pattern 'Stopping the server' | Out-Null
-    if (-not $Process.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }
+    Wait-ServerStopped -Process $Process -ServerDir $serverDir
 }
 
 function Start-Player {

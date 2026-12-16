@@ -98,14 +98,13 @@ try {
     Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Explorer left the game' -Seconds 60 -Offset $offset
     Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'save-all flush' -Pattern 'Saved the game' | Out-Null
     Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Pattern 'Stopping the server' | Out-Null
-    if (-not $server.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }
+    Wait-ServerStopped -Process $server -ServerDir $serverDir
 } finally {
     if ($bot) { Stop-ProcessTree $bot }
     Stop-ProcessTree $server
 }
 
 $log = Get-ServerLogText $serverDir
-if ($log -notmatch 'Stopping (the )?server') { throw "$Label`: the server did not log a clean shutdown." }
 $problems = @($log -split "`r?`n" | Where-Object {
         $_ -match '/ERROR\]' -or $_ -match "Couldn't load chunk|invalid sector|is truncated|stream is missing|invalid chunk stream|wrong location"
     })

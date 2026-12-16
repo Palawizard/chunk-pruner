@@ -65,7 +65,36 @@ function Start-VanillaServer {
         PassThru               = $true
     }
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
-    return Start-Process @startArgs
+    $process = Start-Process @startArgs
+    # Windows PowerShell 5.1 only keeps the exit code of a process whose handle was read.
+    $null = $process.Handle
+    return $process
+}
+
+function Wait-ServerStopped {
+    # Waits for a server that was sent the stop command, and fails unless it saved its world and
+    # exited with code 0. It logs "Stopping server" before it saves, so that line proves nothing.
+    param([System.Diagnostics.Process]$Process, [string]$ServerDir, [int]$Seconds = 120)
+    if (-not $Process.WaitForExit($Seconds * 1000)) { throw "The server did not stop within $Seconds s." }
+    if ($Process.ExitCode -ne 0) { throw "The server exited with code $($Process.ExitCode) after the stop command." }
+    $saveProblem = Get-SaveProblem (Get-ServerLogText $ServerDir)
+    if ($saveProblem) { throw "The server $saveProblem" }
+}
+
+function Get-SaveProblem {
+    # Returns what the log shows missing or failed in the save of a stopped server, nothing when it
+    # is complete. Minecraft 26.3 logs each dimension but no longer "All dimensions are saved".
+    param([string]$Log)
+    $stop = $Log.LastIndexOf('Stopping server')
+    if ($stop -lt 0) { return 'did not log that it was stopping.' }
+    $end = $Log.Substring($stop)
+    $failure = [regex]::Match($end, 'Failed to save chunk.*|Exception (stopping the server|closing the level).*')
+    if ($failure.Success) { return "failed to save the world when it stopped: $($failure.Value.Trim())" }
+    $missing = @('overworld', 'the_nether', 'the_end' | Where-Object { $end -notmatch "Saving chunks for level '.*'/minecraft:$_" })
+    if ($missing.Count -gt 0) { return "did not save $($missing -join ', ') when it stopped." }
+    if ($Log -notmatch 'Starting minecraft server version 26\.' -and $end -notmatch 'All dimensions are saved') {
+        return 'did not finish saving the world when it stopped.'
+    }
 }
 
 function Get-ServerLogText {

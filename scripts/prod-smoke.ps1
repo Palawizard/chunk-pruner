@@ -138,12 +138,13 @@ function Invoke-Server {
     # Boots the server, runs $WhileRunning once it is ready, stops it over RCON and returns the
     # log of this boot. Every problem, a failure in $WhileRunning included, is thrown in one report
     # after the server stopped.
-    param([string]$JavaExe, [string[]]$LaunchArgs, [string]$Boot, [scriptblock]$WhileRunning)
+    param([string]$JavaExe, [string[]]$LaunchArgs, [string]$Boot, [scriptblock]$WhileRunning, [int]$StopSeconds = 60)
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
     $stderr = Join-Path $serverDir 'smoke.stderr.log'
     Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
     # The log of the previous boot would show its 'Done' line, and its checks, before this server starts.
-    Remove-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -Force -ErrorAction SilentlyContinue
+    $previousLog = Join-Path $serverDir 'logs/latest.log'
+    if (Test-Path -LiteralPath $previousLog) { Remove-Item -LiteralPath $previousLog -Force }
 
     Write-Host "Starting the $BandId/$Loader dedicated server with the release JAR ($Boot)"
     $startArgs = @{
@@ -172,11 +173,11 @@ function Invoke-Server {
         }
         if ($started) {
             if ($WhileRunning) {
-                try { & $WhileRunning } catch { $scenarioError = $_.Exception.Message }
+                try { & $WhileRunning } catch { $scenarioError = "$($_.Exception.Message) ($(@($_.ScriptStackTrace -split "`r?`n")[0]))" }
             }
             try {
                 Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Pattern 'Stopping the server' -Retries 30 | Out-Null
-                $process.WaitForExit(60000) | Out-Null
+                $process.WaitForExit($StopSeconds * 1000) | Out-Null
             } catch { $rconError = $_.Exception.Message }
         }
     } finally {

@@ -272,14 +272,13 @@ try {
     $timeline += "left after $([int]((Get-Date) - $joinedAt).TotalSeconds) s online"
     Invoke-RconExpect -Command 'save-all flush' -Pattern 'Saved the game' | Out-Null
     Invoke-RconExpect -Command 'stop' -Pattern 'Stopping the server' | Out-Null
-    if (-not $server.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }
+    Wait-ServerStopped -Process $server -ServerDir $serverDir
 } finally {
     if ($bot) { Stop-ProcessTree $bot }
     Stop-ProcessTree $server
 }
 
 $log = Get-ServerLogText $serverDir
-if ($log -notmatch 'Stopping (the )?server') { throw 'The server did not log a clean shutdown.' }
 
 if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
 New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null

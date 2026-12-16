@@ -1,5 +1,5 @@
-# The end-of-boot checks of the production-JAR smoke test, dot-sourced by prod-smoke.ps1. Works on
-# Windows PowerShell 5.1 and on PowerShell 7.
+# The end-of-boot checks of the production-JAR smoke test, dot-sourced by prod-smoke.ps1 after
+# vanilla-server.ps1. Works on Windows PowerShell 5.1 and on PowerShell 7.
 
 function Get-SmokeProblems {
     # Returns every problem of one boot, none when it passed. $ExitCode is null when the process is
@@ -15,18 +15,22 @@ function Get-SmokeProblems {
         # The end of the server's output, shown when it never started.
         [string]$OutputTail
     )
+    $stillRunning = 'its process is still running after being killed: stop it before the next run.'
     if (-not $Started) {
         $state = "it exited with code $ExitCode"
         if ($Killed) { $state = 'it was still starting at the timeout and was killed' }
-        return "it never reached 'Done! For help': $state.$([Environment]::NewLine)$OutputTail"
+        "it never reached 'Done! For help': $state.$([Environment]::NewLine)$OutputTail"
+        if ($Killed -and $null -eq $ExitCode) { $stillRunning }
+        return
     }
     if ($ScenarioError) { $ScenarioError }
     if (-not $Log.Contains($LoadedLine)) { "its log has no '$LoadedLine' line." }
     if ($RconError) { "it could not be stopped over RCON: $RconError" }
-    elseif ($Killed) { 'it did not exit within 60 s of the stop command and was killed.' }
+    elseif ($Killed) { 'it did not exit in time after the stop command and was killed.' }
     elseif ($ExitCode -ne 0) { "it exited with code $ExitCode after the stop command." }
-    if ($null -eq $ExitCode) { 'its process is still running after being killed: stop it before the next run.' }
-    if ($Log -notmatch 'All dimensions are saved') { 'it did not finish saving the world when it stopped.' }
+    if ($null -eq $ExitCode) { $stillRunning }
+    $saveProblem = Get-SaveProblem $Log
+    if ($saveProblem) { "it $saveProblem" }
     # The mod's own messages, with its logger name (Forge, NeoForge) or without (Fabric), the loader's
     # about its resources (pack.mcmeta) or its JAR, and Mixin's about its config or refmap.
     $aboutMod = '/(WARN|ERROR|FATAL)\].*(\[chunkpruner/|Chunk Pruner:|mod:chunkpruner|chunkpruner\.(mixins|refmap)\.json|chunk-pruner-[0-9.]+-(forge|fabric|neoforge)-)'
