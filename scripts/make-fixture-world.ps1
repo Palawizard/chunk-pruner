@@ -278,8 +278,6 @@ try {
     Stop-ProcessTree $server
 }
 
-$log = Get-ServerLogText $serverDir
-
 if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
 New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $serverDir 'world') -Destination $target -Recurse
