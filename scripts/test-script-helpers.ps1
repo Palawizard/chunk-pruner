@@ -299,7 +299,7 @@ try {
     $lastDimension = $log263.LastIndexOf('Saving chunks for level')
     $boot263.Log = $log263.Substring(0, $lastDimension)
     Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
-    foreach ($failure in 'Failed to save chunk 1,2', 'Failed to store chunk [1, 2]', 'Failed to save level /server/smokeworld', 'Could not save data to /server/smokeworld/data/raids.dat', 'Failed to save player data for Explorer', 'Exception stopping the server') {
+    foreach ($failure in 'Failed to save chunk 1,2', 'Failed to store chunk [1, 2]', 'Failed to save level /server/smokeworld', 'Could not save data to /server/smokeworld/data/raids.dat', 'Failed to save player data for Explorer', "Couldn't save stats", "Couldn't save player advancements to /server/smokeworld/advancements/a.json", 'Failed to synchronize chunks', 'Exception stopping the server') {
         # Before the stop command, as after a `save-all flush`: the rest of the log looks normal.
         $failedLog = $bootLog.Replace('[16Dec2026 11:51:54.292]', "[12:00:00] [Server thread/ERROR]: $failure`n[16Dec2026 11:51:54.292]")
         Test-Boot @{ Log = $failedLog } @("*failed to save the world: $([System.Management.Automation.WildcardPattern]::Escape($failure))") "fails a server that logged: $failure"

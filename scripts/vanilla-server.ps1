@@ -86,7 +86,7 @@ function Wait-ServerStopped {
 function Get-SaveFailure {
     # Returns the first line where the game says that it could not write a part of the world.
     param([string]$Log)
-    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save (level|player data).*|Could not save data.*|Exception (stopping the server|closing the level).*')
+    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save (level|player data).*|Could not save data.*|Couldn''t save (stats|player advancements).*|Failed to synchronize chunks.*|Exception (stopping the server|closing the level).*')
     if ($failure.Success) { return $failure.Value.Trim() }
 }
 
