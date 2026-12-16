@@ -132,29 +132,42 @@ function Read-RconReply {
 }
 
 function Invoke-Rcon {
-    # Sends one command and returns the server's answer. Each command is also appended to
+    # Sends one command and returns the server's answer. The listener opens a little after the
+    # "Done" line, so the connection and the login are retried. The command is sent only once:
+    # after a lost answer the server may have run it. Each command is also appended to
     # $script:rconLog so the fixture note can list them.
     param([int]$Port, [string]$Password, [string]$Command, [int]$Retries = 0)
-    for ($attempt = 0; $attempt -le $Retries; $attempt++) {
+    $attempt = 0
+    while ($true) {
         $client = New-Object System.Net.Sockets.TcpClient
         try {
             $client.Connect('127.0.0.1', $Port)
             $stream = $client.GetStream()
             $stream.ReadTimeout = 15000
             Send-RconRequest -Stream $stream -RequestId 1 -Type 3 -Body $Password
-            if ((Read-RconReply -Stream $stream).Id -ne 1) { throw 'RCON authentication failed.' }
-            Send-RconRequest -Stream $stream -RequestId 2 -Type 2 -Body $Command
-            $answer = (Read-RconReply -Stream $stream).Body.Trim()
-            $script:rconLog += , @{ Time = (Get-Date).ToUniversalTime().ToString('HH:mm:ss'); Command = $Command; Answer = $answer }
-            Write-Host "  rcon> $Command -> $answer"
-            return $answer
+            $loginId = (Read-RconReply -Stream $stream).Id
+            break
         } catch {
-            if ($attempt -ge $Retries) { throw }
-            Start-Sleep -Seconds 1
-        } finally {
             $client.Dispose()
+            $attempt++
+            if ($attempt -gt $Retries) { throw "RCON on port ${Port}: no login after $attempt attempt(s): $($_.Exception.Message)" }
+            Start-Sleep -Seconds 1
         }
     }
+    try {
+        if ($loginId -ne 1) { throw 'the server refused the password.' }
+        # The server thread can be busy generating terrain for a while before it answers.
+        $stream.ReadTimeout = 60000
+        Send-RconRequest -Stream $stream -RequestId 2 -Type 2 -Body $Command
+        $answer = (Read-RconReply -Stream $stream).Body.Trim()
+    } catch {
+        throw "RCON '$Command' on port $Port failed: $($_.Exception.Message)"
+    } finally {
+        $client.Dispose()
+    }
+    $script:rconLog += , @{ Time = (Get-Date).ToUniversalTime().ToString('HH:mm:ss'); Command = $Command; Answer = $answer }
+    Write-Host "  rcon> $Command -> $answer"
+    return $answer
 }
 
 function Install-JoinBotClasses {

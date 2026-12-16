@@ -40,6 +40,78 @@ function New-FakeJava {
     return $path
 }
 
+# A fake RCON server for a background runspace. It accepts the login, answers 'pong' to each
+# command and counts both. 'drop-first' closes the first connection before the login answer,
+# 'drop-after-command' reads the command and closes without answering, 'refuse' refuses the password.
+$fakeRconServer = {
+    param($Listener, $Mode, $Stats)
+    function Read-Exact($Stream, $Count) {
+        $buffer = New-Object byte[] $Count
+        $offset = 0
+        while ($offset -lt $Count) {
+            $read = $Stream.Read($buffer, $offset, $Count - $offset)
+            if ($read -le 0) { return $null }
+            $offset += $read
+        }
+        return , $buffer
+    }
+    function Read-PacketId($Stream) {
+        $length = Read-Exact $Stream 4
+        if ($null -eq $length) { return $null }
+        $payload = Read-Exact $Stream ([BitConverter]::ToInt32($length, 0))
+        if ($null -eq $payload) { return $null }
+        return [BitConverter]::ToInt32($payload, 0)
+    }
+    function Write-Packet($Stream, $Id, $Body) {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+        $packet = New-Object byte[] (14 + $bytes.Length)
+        [Array]::Copy([BitConverter]::GetBytes([int](10 + $bytes.Length)), 0, $packet, 0, 4)
+        [Array]::Copy([BitConverter]::GetBytes([int]$Id), 0, $packet, 4, 4)
+        [Array]::Copy($bytes, 0, $packet, 12, $bytes.Length)
+        $Stream.Write($packet, 0, $packet.Length)
+    }
+    while ($true) {
+        try { $client = $Listener.AcceptTcpClient() } catch { return }
+        $Stats.Connections++
+        try {
+            if ($Mode -eq 'drop-first' -and $Stats.Connections -eq 1) { continue }
+            $stream = $client.GetStream()
+            $loginId = Read-PacketId $stream
+            if ($null -eq $loginId) { continue }
+            if ($Mode -eq 'refuse') { $loginId = -1 }
+            Write-Packet $stream $loginId ''
+            $commandId = Read-PacketId $stream
+            if ($null -eq $commandId) { continue }
+            $Stats.Commands++
+            if ($Mode -eq 'drop-after-command') { continue }
+            Write-Packet $stream $commandId 'pong'
+        } finally { $client.Close() }
+    }
+}
+
+function Invoke-FakeRcon {
+    # Runs Invoke-Rcon against the fake server and returns its answer or error, and the counters.
+    param([string]$Mode, [hashtable]$RconArgs = @{})
+    $listener = New-Object System.Net.Sockets.TcpListener -ArgumentList ([System.Net.IPAddress]::Loopback), 0
+    $listener.Start()
+    $stats = [hashtable]::Synchronized(@{ Connections = 0; Commands = 0 })
+    $shell = [powershell]::Create()
+    [void]$shell.AddScript($fakeRconServer).AddArgument($listener).AddArgument($Mode).AddArgument($stats)
+    $handle = $shell.BeginInvoke()
+    $result = @{ Answer = $null; Error = $null }
+    try {
+        try { $result.Answer = Invoke-Rcon -Port $listener.LocalEndpoint.Port -Password 'p' -Command 'ping' -Retries 2 @RconArgs }
+        catch { $result.Error = $_.Exception.Message }
+    } finally {
+        $listener.Stop()
+        [void]$shell.EndInvoke($handle)
+        $shell.Dispose()
+    }
+    $result.Connections = $stats.Connections
+    $result.Commands = $stats.Commands
+    return $result
+}
+
 $dir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $dir | Out-Null
 try {
@@ -106,6 +178,15 @@ try {
     $others = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File | Where-Object { $_.Name -notin 'vanilla-server.ps1', 'test-script-helpers.ps1' } |
             Select-String -SimpleMatch 'server.properties' | ForEach-Object { $_.Filename })
     Assert-That ($others.Count -eq 0) "no other script writes server.properties ($($others -join ', '))"
+
+    $result = Invoke-FakeRcon -Mode 'answer'
+    Assert-That (($result.Answer -eq 'pong') -and ($result.Connections -eq 1) -and ($result.Commands -eq 1)) 'Invoke-Rcon returns the answer'
+    $result = Invoke-FakeRcon -Mode 'drop-first'
+    Assert-That (($result.Answer -eq 'pong') -and ($result.Connections -eq 2) -and ($result.Commands -eq 1)) 'Invoke-Rcon retries a login the server dropped'
+    $result = Invoke-FakeRcon -Mode 'drop-after-command'
+    Assert-That (($result.Error -like "RCON 'ping'*failed*") -and ($result.Connections -eq 1) -and ($result.Commands -eq 1)) 'Invoke-Rcon never sends a command twice'
+    $result = Invoke-FakeRcon -Mode 'refuse'
+    Assert-That (($result.Error -like '*refused the password*') -and ($result.Connections -eq 1) -and ($result.Commands -eq 0)) 'Invoke-Rcon stops at a refused password'
     # CI shells end with 'exit $LASTEXITCODE': the 3 above is not the result of these tests.
     $global:LASTEXITCODE = 0
 } finally {

@@ -69,10 +69,18 @@ function Test-RegionFull([int]$Rx, [int]$Rz) {
 
 function Send-Quiet([string]$Command) {
     # Invoke-Rcon prints every command; the region loop sends thousands.
-    # A /forceload add can hold the server thread for several seconds; a lost answer is sent again.
-    $answer = Invoke-Rcon -Port $RconPort -Password $password -Command $Command -Retries 5 6>$null
-    $script:rconLog = @()
-    return $answer
+    # A /forceload add can hold the server thread past the answer timeout. Invoke-Rcon never sends a
+    # command twice, but every command of this script can run twice without harm, so it is sent again.
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            $answer = Invoke-Rcon -Port $RconPort -Password $password -Command $Command 6>$null
+            $script:rconLog = @()
+            return $answer
+        } catch {
+            if ($attempt -ge 6) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
 }
 
 function Test-RegionLoaded([int]$Rx, [int]$Rz) {

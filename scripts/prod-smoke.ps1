@@ -123,53 +123,6 @@ function Reset-ServerState {
     }
 }
 
-function Read-ExactBytes {
-    param([System.IO.Stream]$Stream, [int]$Count)
-    $buffer = New-Object byte[] $Count
-    $offset = 0
-    while ($offset -lt $Count) {
-        $read = $Stream.Read($buffer, $offset, $Count - $offset)
-        if ($read -le 0) { throw 'RCON connection closed.' }
-        $offset += $read
-    }
-    return , $buffer
-}
-
-function Send-RconPacket {
-    param([System.IO.Stream]$Stream, [int]$RequestId, [int]$Type, [string]$Body)
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
-    $length = 4 + 4 + $bytes.Length + 2
-    $packet = New-Object byte[] (4 + $length)
-    [Array]::Copy([BitConverter]::GetBytes([int]$length), 0, $packet, 0, 4)
-    [Array]::Copy([BitConverter]::GetBytes($RequestId), 0, $packet, 4, 4)
-    [Array]::Copy([BitConverter]::GetBytes($Type), 0, $packet, 8, 4)
-    [Array]::Copy($bytes, 0, $packet, 12, $bytes.Length)
-    $Stream.Write($packet, 0, $packet.Length)
-    $Stream.Flush()
-}
-
-function Read-RconPacketId {
-    param([System.IO.Stream]$Stream)
-    $lengthBytes = Read-ExactBytes -Stream $Stream -Count 4
-    $payload = Read-ExactBytes -Stream $Stream -Count ([BitConverter]::ToInt32($lengthBytes, 0))
-    return [BitConverter]::ToInt32($payload, 0)
-}
-
-function Stop-ServerWithRcon {
-    $client = New-Object System.Net.Sockets.TcpClient
-    try {
-        $client.Connect('127.0.0.1', $RconPort)
-        $stream = $client.GetStream()
-        $stream.ReadTimeout = 10000
-        Send-RconPacket -Stream $stream -RequestId 1 -Type 3 -Body $rconPassword
-        if ((Read-RconPacketId -Stream $stream) -ne 1) { throw 'RCON authentication failed.' }
-        Send-RconPacket -Stream $stream -RequestId 2 -Type 2 -Body 'stop'
-        Read-RconPacketId -Stream $stream | Out-Null
-    } finally {
-        $client.Dispose()
-    }
-}
-
 function Get-ServerLog {
     $latest = Join-Path $serverDir 'logs/latest.log'
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
@@ -205,7 +158,6 @@ function Invoke-Server {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $started = $false
     $stopSent = $false
-    $rconFailures = 0
     $scenarioDone = $false
     $scenarioError = $null
     $script:serverProcess = $process
@@ -220,9 +172,8 @@ function Invoke-Server {
                 }
             }
             if ($started -and -not $stopSent) {
-                # The RCON listener can open a little after the "Done" line.
-                try { Stop-ServerWithRcon; $stopSent = $true }
-                catch { $rconFailures++; if ($rconFailures -gt 30) { throw "RCON stop failed: $($_.Exception.Message)" } }
+                Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Retries 30 | Out-Null
+                $stopSent = $true
             }
             Start-Sleep -Seconds 1
         }
