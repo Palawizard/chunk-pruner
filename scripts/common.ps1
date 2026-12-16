@@ -112,14 +112,29 @@ function Invoke-NativeCapture {
     }
 }
 
+function Get-SmokeInputs {
+    # The files that decide, with the JAR, what the smoke test of one band and loader checks: its
+    # scripts, the join client, the loader version and the matrix.
+    param([object]$LoaderConfig)
+    $scripts = 'prod-smoke.ps1', 'smoke-scenarios.ps1', 'vanilla-server.ps1', 'common.ps1'
+    return @($scripts | ForEach-Object { Join-Path $PSScriptRoot $_ }) +
+        @('testmod/join-bot/JoinBot.java', 'versions/version-matrix.json', 'gradle.properties' | ForEach-Object { Join-Path $ProjectRoot $_ }) +
+        @(Join-Path (Get-BandDirectory $LoaderConfig) 'gradle.properties')
+}
+
+function Get-FilesKey {
+    param([string[]]$Paths)
+    return @($Paths | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join '-'
+}
+
 function Read-PassedSmokeRuns {
-    # Returns band/loader -> JAR hash for the PASS entries of results.json. Windows PowerShell 5.1
+    # Returns band/loader -> smoke key for the PASS entries of results.json. Windows PowerShell 5.1
     # passes a parsed JSON array down the pipeline as one object, so it is stored, then enumerated.
     param([string]$Path)
     $passed = @{}
     $entries = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
     foreach ($entry in $entries) {
-        if ($entry.Status -eq 'PASS' -and $entry.JarHash) { $passed["$($entry.Band)/$($entry.Loader)"] = $entry.JarHash }
+        if ($entry.Status -eq 'PASS' -and $entry.SmokeKey) { $passed["$($entry.Band)/$($entry.Loader)"] = $entry.SmokeKey }
     }
     return $passed
 }

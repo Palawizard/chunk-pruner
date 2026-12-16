@@ -15,15 +15,34 @@ New-Item -ItemType Directory -Path $dir | Out-Null
 try {
     # The layout prod-smoke-all.ps1 writes to results.json.
     $results = Join-Path $dir 'results.json'
-    Set-Content -LiteralPath $results -Encoding utf8 -Value '[{"Band":"b1","Loader":"forge","Status":"PASS","Detail":"d","JarHash":"h1"}]'
+    Set-Content -LiteralPath $results -Encoding utf8 -Value '[{"Band":"b1","Loader":"forge","Status":"PASS","Detail":"d","SmokeKey":"k1"}]'
     $passed = Read-PassedSmokeRuns $results
-    Assert-That (($passed.Count -eq 1) -and ($passed['b1/forge'] -eq 'h1')) 'Read-PassedSmokeRuns reads one entry'
+    Assert-That (($passed.Count -eq 1) -and ($passed['b1/forge'] -eq 'k1')) 'Read-PassedSmokeRuns reads one entry'
 
-    Set-Content -LiteralPath $results -Encoding utf8 -Value ('[{"Band":"b1","Loader":"forge","Status":"PASS","Detail":"d","JarHash":"h1"},' +
-        '{"Band":"b2","Loader":"fabric","Status":"FAIL","Detail":"d","JarHash":null},' +
-        '{"Band":"b3","Loader":"neoforge","Status":"PASS","Detail":"d","JarHash":"h3"}]')
+    Set-Content -LiteralPath $results -Encoding utf8 -Value ('[{"Band":"b1","Loader":"forge","Status":"PASS","Detail":"d","SmokeKey":"k1"},' +
+        '{"Band":"b2","Loader":"fabric","Status":"FAIL","Detail":"d","SmokeKey":null},' +
+        '{"Band":"b3","Loader":"neoforge","Status":"PASS","Detail":"d","SmokeKey":"k3"}]')
     $passed = Read-PassedSmokeRuns $results
-    Assert-That (($passed.Count -eq 2) -and ($passed['b1/forge'] -eq 'h1') -and ($passed['b3/neoforge'] -eq 'h3')) 'Read-PassedSmokeRuns keeps the PASS entries of several'
+    Assert-That (($passed.Count -eq 2) -and ($passed['b1/forge'] -eq 'k1') -and ($passed['b3/neoforge'] -eq 'k3')) 'Read-PassedSmokeRuns keeps the PASS entries of several'
+
+    # The smoke cache key: every file the smoke test of a band is made of, and any change to one.
+    $loader = @((Get-VersionMatrix).bands)[0].loaders.forge
+    $inputs = @(Get-SmokeInputs $loader | ForEach-Object { $_.Replace('\', '/') })
+    $smokeScript = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'prod-smoke.ps1') -Raw
+    $sourced = @([regex]::Matches($smokeScript, "(?m)^\. \(Join-Path \`$PSScriptRoot '([^']+)'\)") | ForEach-Object { $_.Groups[1].Value })
+    $expected = @(@('prod-smoke.ps1') + $sourced | ForEach-Object { Join-Path $PSScriptRoot $_ }) +
+        @('testmod/join-bot/JoinBot.java', 'versions/version-matrix.json', 'gradle.properties', "$($loader.path)/gradle.properties" | ForEach-Object { Join-Path $ProjectRoot $_ })
+    $missing = @($expected | ForEach-Object { $_.Replace('\', '/') } | Where-Object { $inputs -notcontains $_ })
+    Assert-That (($sourced.Count -ge 3) -and ($missing.Count -eq 0)) "Get-SmokeInputs lists every file of the smoke test (missing: $($missing -join ', '))"
+
+    $first = Join-Path $dir 'first.txt'
+    $second = Join-Path $dir 'second.txt'
+    Set-Content -LiteralPath $first -Encoding ascii -Value 'one'
+    Set-Content -LiteralPath $second -Encoding ascii -Value 'two'
+    $before = Get-FilesKey $first, $second
+    Assert-That ($before -eq (Get-FilesKey $first, $second)) 'Get-FilesKey is stable'
+    Set-Content -LiteralPath $second -Encoding ascii -Value 'changed'
+    Assert-That ($before -ne (Get-FilesKey $first, $second)) 'Get-FilesKey changes with any of the files'
 } finally {
     Remove-Item -LiteralPath $dir -Recurse -Force
 }
