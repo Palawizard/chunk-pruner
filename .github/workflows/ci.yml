@@ -99,6 +99,15 @@ jobs:
           ./gradlew -p ../versions spotlessCheck --no-daemon
           ./gradlew -p ../testmod spotlessCheck --no-daemon
 
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-test-reports
+          path: core/build/reports/tests/
+          retention-days: 14
+          if-no-files-found: ignore
+
   fixtures:
     name: Fixture worlds ${{ matrix.minecraft }}
     runs-on: ubuntu-latest
@@ -184,6 +193,7 @@ jobs:
             build/pruned-check/*/logs/
             build/pruned-check/*/*.log
             core/build/reports/tests/
+          retention-days: 14
           if-no-files-found: ignore
 
   bands:
@@ -270,6 +280,7 @@ jobs:
             build/prod-smoke/*/logs/
             build/prod-smoke/*/*.log
             build/prod-smoke/*/crash-reports/
+          retention-days: 14
           if-no-files-found: ignore
 
       - name: Upload release JAR
@@ -277,6 +288,7 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.path }}/build/libs/${{ matrix.artifact }}-*.jar
+          retention-days: 14
           if-no-files-found: error
 
   verify-artifacts:
@@ -356,7 +368,7 @@ jobs:
             echo "::error::Not set: ${missing[*]}."; exit 1
           fi
           agent="${GITHUB_REPOSITORY} release workflow"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -A "$agent" -H "X-Api-Token: $CURSEFORGE_TOKEN" \
+          code=$(curl -sS --connect-timeout 15 --max-time 60 -o /dev/null -w '%{http_code}' -A "$agent" -H "X-Api-Token: $CURSEFORGE_TOKEN" \
             "https://minecraft.curseforge.com/api/game/versions")
           if [ "$code" != "200" ]; then
             echo "::error::CurseForge answered HTTP $code to CURSEFORGE_TOKEN."; exit 1
@@ -381,13 +393,24 @@ jobs:
           pattern: chunk-pruner-*
           merge-multiple: true
 
+      - name: Generate SHA-256 checksums
+        run: |
+          set -euo pipefail
+          (
+            cd release
+            find . -type f -name '*.jar' -printf '%P\0' | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS.txt
+          )
+          test -s release/SHA256SUMS.txt
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Chunk Pruner ${{ github.ref_name }}
           body_path: .github/release-notes/${{ github.ref_name }}.md
-          files: release/**/*.jar
+          files: |
+            release/**/*.jar
+            release/SHA256SUMS.txt
           prerelease: true
           fail_on_unmatched_files: true
           overwrite_files: false
