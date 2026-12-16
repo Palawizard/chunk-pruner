@@ -15,6 +15,8 @@ Same mod as 0.1.0: no code, default or config key changed, so updating is option
 ### Changed
 
 - New versions are published on GitHub and CurseForge only, no longer on Modrinth.
+- The smoke tests of the release JARs also check that the server saved its world and exited cleanly, and catch more warnings and errors about the mod.
+- The build checks the checksum of the Gradle version it downloads.
 
 ## [0.1.0] - 2026-12-07
 
