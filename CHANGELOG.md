@@ -4,6 +4,18 @@ All notable changes to Chunk Pruner are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
+Same mod as 0.1.0: no code, default or config key changed, so updating is optional.
+
+### Added
+
+- The GitHub release has a `SHA256SUMS.txt` file to check the downloaded JARs.
+
+### Changed
+
+- New versions are published on GitHub and CurseForge only, no longer on Modrinth.
+
 ## [0.1.0] - 2026-12-07
 
 First release, for Minecraft 1.20.1 (Forge, Fabric), 1.21.1 and 26.3 (Forge, Fabric, NeoForge).
@@ -25,5 +37,6 @@ First release, for Minecraft 1.20.1 (Forge, Fabric), 1.21.1 and 26.3 (Forge, Fab
 - The command-line tool (`java -jar`) keeps LZ4-compressed chunks, and the report warns about them.
 - No NeoForge build for 1.20.1.
 
-[Unreleased]: https://github.com/Palawizard/chunk-pruner/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Palawizard/chunk-pruner/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Palawizard/chunk-pruner/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Palawizard/chunk-pruner/releases/tag/v0.1.0
