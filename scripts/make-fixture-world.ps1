@@ -89,9 +89,7 @@ if ($Plan -eq 'keep') {
 function Invoke-RconExpect {
     # Sends a command and fails unless the answer matches the pattern.
     param([string]$Command, [string]$Pattern)
-    $answer = Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command
-    if ($answer -notmatch $Pattern) { throw "RCON '$Command' answered '$answer', expected /$Pattern/." }
-    return $answer
+    return Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Pattern $Pattern
 }
 
 $botName = 'Explorer'
@@ -102,7 +100,7 @@ $server = Start-VanillaServer -ServerDir $serverDir -JavaExe $javaExe -ServerJar
 $bot = $null
 try {
     Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Done \([^)]+\)! For help' -Seconds 300
-    Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'list' -Retries 30 | Out-Null
+    Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'list' -Pattern 'players online' -Retries 30 | Out-Null
     $timeline += "server ready after $([int]((Get-Date) - $started).TotalSeconds) s"
 
     Install-JoinBotClasses -JavaExe $javaExe -Destination (Join-Path $serverDir 'join-bot')
@@ -240,7 +238,7 @@ try {
         # Explored strip: four stops one chunk apart, 400 blocks east of the join position.
         for ($k = 0; $k -lt 4; $k++) {
             $x = $originX + 400 + 16 * $k
-            Invoke-Rcon -Port $RconPort -Password $rconPassword -Command "tp $botName $x 100 $originZ" | Out-Null
+            Invoke-RconExpect -Command "tp $botName $x 100 $originZ" -Pattern 'Teleported' | Out-Null
             Start-Sleep -Seconds 15
             # Stands for the blocks a player places: the game only saves InhabitedTime again
             # when the chunk's region data changes (MC-127407).
@@ -254,17 +252,17 @@ try {
         $flyZ = $originZ + 400
         for ($k = 0; $k -lt 7; $k++) {
             $x = $originX - 96 + 32 * $k
-            Invoke-Rcon -Port $RconPort -Password $rconPassword -Command "tp $botName $x 140 $flyZ" | Out-Null
+            Invoke-RconExpect -Command "tp $botName $x 140 $flyZ" -Pattern 'Teleported' | Out-Null
             Start-Sleep -Seconds 1
             $timeline += "flown-over area: stop $($k + 1) at x=$x z=$flyZ, 1 s"
         }
         # A respawn point in the flown-over area, so player data has one away from the strip.
         $respawnX = $originX - 96 + 32 * 3
-        Invoke-Rcon -Port $RconPort -Password $rconPassword -Command "spawnpoint $botName $respawnX 100 $flyZ" | Out-Null
+        Invoke-RconExpect -Command "spawnpoint $botName $respawnX 100 $flyZ" -Pattern 'Set spawn point' | Out-Null
         $timeline += "respawn point set at x=$respawnX z=$flyZ"
         # Back in the strip, so the last saved position is inside it.
         $endX = $originX + 448
-        Invoke-Rcon -Port $RconPort -Password $rconPassword -Command "tp $botName $endX 100 $originZ" | Out-Null
+        Invoke-RconExpect -Command "tp $botName $endX 100 $originZ" -Pattern 'Teleported' | Out-Null
         Start-Sleep -Seconds 5
         $timeline += "back in the strip at x=$endX z=$originZ, 5 s"
     }
@@ -272,8 +270,8 @@ try {
     Stop-JoinBot -Process $bot -WorkDir $serverDir -Name $botName
     Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern "$botName left the game" -Seconds 60 -Offset $offset
     $timeline += "left after $([int]((Get-Date) - $joinedAt).TotalSeconds) s online"
-    Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'save-all flush' | Out-Null
-    Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' | Out-Null
+    Invoke-RconExpect -Command 'save-all flush' -Pattern 'Saved the game' | Out-Null
+    Invoke-RconExpect -Command 'stop' -Pattern 'Stopping the server' | Out-Null
     if (-not $server.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }
 } finally {
     if ($bot) { Stop-ProcessTree $bot }

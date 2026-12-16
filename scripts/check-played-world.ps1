@@ -57,9 +57,7 @@ function Write-ServerFiles {
 
 function Send-Rcon {
     param([string]$Command, [string]$Pattern)
-    $answer = Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Retries 10
-    if ($Pattern -and $answer -notmatch $Pattern) { throw "RCON '$Command' answered '$answer', expected /$Pattern/." }
-    return $answer
+    return Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Pattern $Pattern -Retries 10
 }
 
 function Start-Server {
@@ -68,7 +66,7 @@ function Start-Server {
     $ready = $false
     try {
         Wait-ServerLog -ServerDir $serverDir -Process $process -Pattern 'Done \([^)]+\)! For help' -Seconds 300
-        Send-Rcon -Command 'list' | Out-Null
+        Send-Rcon -Command 'list' -Pattern 'players online' | Out-Null
         $ready = $true
     } finally {
         # A failure or Ctrl+C while it starts must not leave the server running with the world open.
@@ -79,8 +77,8 @@ function Start-Server {
 
 function Stop-Server {
     param([System.Diagnostics.Process]$Process)
-    Send-Rcon -Command 'save-all flush' | Out-Null
-    Send-Rcon -Command 'stop' | Out-Null
+    Send-Rcon -Command 'save-all flush' -Pattern 'Saved the game' | Out-Null
+    Send-Rcon -Command 'stop' -Pattern 'Stopping the server' | Out-Null
     if (-not $Process.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }
 }
 
@@ -287,7 +285,7 @@ try {
         $towerBlock = Send-Rcon -Command "execute if block $tx $y $oz minecraft:cobblestone"
     } while ($towerBlock -notmatch 'Test passed' -and (Get-Date) -lt $deadline)
     if ($towerBlock -notmatch 'Test passed') { throw "The tower block answered '$towerBlock'." }
-    Send-Rcon -Command "forceload remove $tx $oz" | Out-Null
+    Send-Rcon -Command "forceload remove $tx $oz" -Pattern 'Unmarked' | Out-Null
     $results += 'reopened: the room, the chest items, Daisy, Bacon, the armor stand helmet, the item frame and the tower are there'
     Send-Rcon -Command "tp Player $($target[0] * 16 + 8) 220 $($target[1] * 16 + 8)" -Pattern 'Teleported' | Out-Null
     Start-Sleep -Seconds 20

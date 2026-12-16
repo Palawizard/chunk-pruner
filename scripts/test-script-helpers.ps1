@@ -220,6 +220,15 @@ try {
 
     $result = Invoke-FakeRcon -Mode 'answer'
     Assert-That (($result.Answer -eq 'pong') -and ($result.Connections -eq 1) -and ($result.Commands -eq 1)) 'Invoke-Rcon returns the answer'
+    $result = Invoke-FakeRcon -Mode 'answer' -RconArgs @{ Pattern = '^pong$' }
+    Assert-That ($result.Answer -eq 'pong') 'Invoke-Rcon returns an answer that matches the pattern'
+    $result = Invoke-FakeRcon -Mode 'answer' -RconArgs @{ Pattern = 'Teleported' }
+    Assert-That (($result.Error -eq "RCON 'ping' answered 'pong', expected /Teleported/.") -and ($result.Commands -eq 1)) 'Invoke-Rcon refuses an answer that does not match the pattern'
+    # An answer that is thrown away must at least be checked.
+    $unchecked = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File | Where-Object { $_.Name -ne 'test-script-helpers.ps1' } |
+            Select-String -Pattern '(Invoke-Rcon|Invoke-RconExpect|Invoke-SmokeRcon|Send-Rcon) .*\| Out-Null' |
+            Where-Object { $_.Line -notmatch ' -Pattern ' } | ForEach-Object { "$($_.Filename):$($_.LineNumber)" })
+    Assert-That ($unchecked.Count -eq 0) "every RCON answer thrown away is checked first ($($unchecked -join ', '))"
     $result = Invoke-FakeRcon -Mode 'drop-first'
     Assert-That (($result.Answer -eq 'pong') -and ($result.Connections -eq 2) -and ($result.Commands -eq 1)) 'Invoke-Rcon retries a login the server dropped'
     $result = Invoke-FakeRcon -Mode 'drop-after-command'

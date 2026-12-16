@@ -175,7 +175,7 @@ function Invoke-Server {
                 try { & $WhileRunning } catch { $scenarioError = $_.Exception.Message }
             }
             try {
-                Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Retries 30 | Out-Null
+                Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Pattern 'Stopping the server' -Retries 30 | Out-Null
                 $process.WaitForExit(60000) | Out-Null
             } catch { $rconError = $_.Exception.Message }
         }

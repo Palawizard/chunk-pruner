@@ -144,9 +144,10 @@ function Read-RconReply {
 function Invoke-Rcon {
     # Sends one command and returns the server's answer. The listener opens a little after the
     # "Done" line, so the connection and the login are retried. The command is sent only once:
-    # after a lost answer the server may have run it. Each command is also appended to
-    # $script:rconLog so the fixture note can list them.
-    param([int]$Port, [string]$Password, [string]$Command, [int]$Retries = 0)
+    # after a lost answer the server may have run it. With a pattern, an answer that does not match
+    # it is an error: RCON itself reports a refused command like any other. Each command is also
+    # appended to $script:rconLog so the fixture note can list them.
+    param([int]$Port, [string]$Password, [string]$Command, [string]$Pattern, [int]$Retries = 0)
     $attempt = 0
     while ($true) {
         $client = New-Object System.Net.Sockets.TcpClient
@@ -177,6 +178,7 @@ function Invoke-Rcon {
     }
     $script:rconLog += , @{ Time = (Get-Date).ToUniversalTime().ToString('HH:mm:ss'); Command = $Command; Answer = $answer }
     Write-Host "  rcon> $Command -> $answer"
+    if ($Pattern -and $answer -notmatch $Pattern) { throw "RCON '$Command' answered '$answer', expected /$Pattern/." }
     return $answer
 }
 

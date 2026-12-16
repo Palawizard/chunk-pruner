@@ -42,12 +42,12 @@ function Install-SmokePermissionPack {
 }
 
 function Assert-SmokePermission {
-    Invoke-SmokeRcon -Command 'function chunkpruner_smoke:allowed' | Out-Null
-    $owner = Invoke-SmokeRcon -Command 'function chunkpruner_smoke:owner'
+    # Minecraft 1.20.1 answers "Executed 1 command(s) from function", later versions "Running function".
+    Invoke-SmokeRcon -Command 'function chunkpruner_smoke:allowed' -Pattern "^(Executed 1 command\(s\) from|Running) function '?chunkpruner_smoke:allowed" | Out-Null
+    Invoke-SmokeRcon -Command 'function chunkpruner_smoke:owner' -Pattern 'Unknown function chunkpruner_smoke:owner' | Out-Null
     $log = Get-ServerLog
     if ($log -notmatch 'chunkpruner-smoke-allowed') { throw 'The smoke data pack did not load: its level 2 function did not run.' }
-    if ($owner -match 'Scheduled:') { throw "A function at permission level 3 ran /chunkpruner: '$owner'." }
-    if ($log -notmatch 'Failed to load function chunkpruner_smoke:owner') { throw "The function with /chunkpruner loaded at permission level 3 (RCON answered '$owner')." }
+    if ($log -notmatch 'Failed to load function chunkpruner_smoke:owner') { throw "The function with /chunkpruner loaded at permission level 3." }
     Write-Host '  /chunkpruner needs permission level 4: a level 3 function with it does not load'
 }
 
@@ -118,9 +118,7 @@ function Invoke-SmokeRefusedBoot {
 
 function Invoke-SmokeRcon {
     param([string]$Command, [string]$Pattern)
-    $answer = Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Retries 30
-    if ($Pattern -and $answer -notmatch $Pattern) { throw "RCON '$Command' answered '$answer', expected /$Pattern/." }
-    return $answer
+    return Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Pattern $Pattern -Retries 30
 }
 
 function Get-SmokeWorld {
