@@ -104,10 +104,7 @@ function Invoke-SmokeRefusedBoot {
     try {
         if (-not $process.WaitForExit($TimeoutMinutes * 60000)) { throw "$BandId/$Loader kept running with an unfinished run." }
     } finally {
-        if (-not $process.HasExited) {
-            try { $process.Kill($true) } catch { & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null }
-            $process.WaitForExit(30000) | Out-Null
-        }
+        Stop-ProcessTree $process
     }
     $log = Get-ServerLog
     if ($log -match 'Done \([^)]+\)! For help') { throw "$BandId/$Loader loaded a world with an unfinished run." }

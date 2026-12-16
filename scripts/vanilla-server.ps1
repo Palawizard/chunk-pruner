@@ -90,10 +90,20 @@ function Wait-ServerLog {
 }
 
 function Stop-ProcessTree {
+    # Kills a process that is still running, with its children. It runs in finally blocks, so a
+    # failure is printed and not thrown: it must not hide the error that led there.
     param([System.Diagnostics.Process]$Process)
     if ($Process.HasExited) { return }
-    try { $Process.Kill() } catch { Write-Host "  could not kill process $($Process.Id)" }
-    $Process.WaitForExit(30000) | Out-Null
+    $killError = ''
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        # The .NET Framework has no Kill(bool).
+        $killError = (Invoke-NativeCapture -FilePath 'taskkill.exe' -Arguments @('/PID', "$($Process.Id)", '/T', '/F')).Output
+    } else {
+        try { $Process.Kill($true) } catch { $killError = $_.Exception.Message }
+    }
+    if (-not $Process.WaitForExit(30000)) {
+        Write-Host "  process $($Process.Id) is still running after being killed, stop it by hand: $killError" -ForegroundColor Red
+    }
 }
 
 function Read-RconBytes {

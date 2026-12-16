@@ -76,6 +76,8 @@ The acceptance scenarios are listed in [SPEC.md](SPEC.md). Each one maps to at l
 
 The smoke test only starts dedicated servers. E1 on the integrated server of singleplayer goes through the same `loadLevel` hook (ARCHITECTURE, Hook points), but it has not run in game yet.
 
+On boots 1 to 4 the server must also save its world and exit with code 0 within 60 s of the RCON `stop`. Otherwise the smoke test kills it and fails, and its report lists every problem of the boot.
+
 On every boot the smoke test also fails when the server log has a warning about `mod:chunkpruner`: Forge builds a resource pack from each mod file and warns when its `pack.mcmeta` is missing or not valid, which the Forge bands logged until they got one.
 
 ## Played world with the real client

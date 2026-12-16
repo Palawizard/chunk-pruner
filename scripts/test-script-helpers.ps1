@@ -4,6 +4,7 @@
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'vanilla-server.ps1')
+. (Join-Path $PSScriptRoot 'smoke-verdict.ps1')
 
 $failures = 0
 function Assert-That {
@@ -187,6 +188,38 @@ try {
     Assert-That (($result.Error -like "RCON 'ping'*failed*") -and ($result.Connections -eq 1) -and ($result.Commands -eq 1)) 'Invoke-Rcon never sends a command twice'
     $result = Invoke-FakeRcon -Mode 'refuse'
     Assert-That (($result.Error -like '*refused the password*') -and ($result.Connections -eq 1) -and ($result.Commands -eq 0)) 'Invoke-Rcon stops at a refused password'
+
+    # Lines of a real boot of the smoke test (NeoForge 1.21.1, boot 3, 2026-12-16), from the mod's
+    # loaded line to the end of the save. Each case below changes one thing.
+    $bootLog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures/neoforge-1.21.1-boot.log') -Raw
+    $loadedLine = '[chunkpruner] loaded on neoforge, band 1.21-1.21.4'
+    function Test-Boot {
+        param([hashtable]$Change, [string[]]$Like, [string]$Name)
+        $boot = @{ Log = $bootLog; LoadedLine = $loadedLine; Started = $true; ScenarioError = $null; RconError = $null; Killed = $false; ExitCode = 0; OutputTail = '' }
+        foreach ($key in $Change.Keys) { $boot[$key] = $Change[$key] }
+        $problems = @(Get-SmokeProblems @boot)
+        $matching = $problems.Count -eq $Like.Count
+        for ($i = 0; $i -lt $Like.Count; $i++) { if ($problems[$i] -notlike $Like[$i]) { $matching = $false } }
+        Assert-That $matching "Get-SmokeProblems $Name"
+        if (-not $matching) { Write-Host "     problems: $($problems -join ' | ')" }
+    }
+    Test-Boot @{} @() 'passes a clean boot'
+    Test-Boot @{ Log = $bootLog.Replace('loaded on neoforge', 'starting') } @("*no '*loaded on neoforge, band 1.21-1.21.4' line*") 'fails without the loaded line'
+    Test-Boot @{ Killed = $true; ExitCode = 137 } @('*did not exit within 60 s of the stop command*') 'fails a server killed after the stop command'
+    Test-Boot @{ Killed = $true; ExitCode = $null } @('*did not exit within 60 s*', '*still running after being killed*') 'reports a server that survived the kill'
+    Test-Boot @{ ExitCode = 1 } @('*exited with code 1 after the stop command*') 'fails a non-zero exit code'
+    Test-Boot @{ Log = $bootLog.Replace('All dimensions are saved', '') } @('*did not finish saving the world*') 'fails a server that did not save its world'
+    Test-Boot @{ ScenarioError = 'scenario error'; RconError = 'refused'; Killed = $true; ExitCode = 137 } @('scenario error', '*could not be stopped over RCON: refused') 'keeps the scenario error when the server cannot be stopped'
+    Test-Boot @{ Started = $false; ExitCode = 1; OutputTail = 'the crash' } @('*never reached*exited with code 1*the crash') 'shows the output of a server that never started'
+    Test-Boot @{ Started = $false; Killed = $true; ExitCode = 137 } @('*never reached*still starting at the timeout*') 'fails a server still starting at the timeout'
+
+    $shellExe = (Get-Process -Id $PID).Path
+    $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }
+    if ($OnWindows) { $sleeperArgs.WindowStyle = 'Hidden' }
+    $sleeper = Start-Process @sleeperArgs
+    Stop-ProcessTree $sleeper
+    Assert-That $sleeper.HasExited 'Stop-ProcessTree kills a running process'
+    Assert-That ($null -eq (Get-ErrorMessage { Stop-ProcessTree $sleeper })) 'Stop-ProcessTree accepts a process that already ended'
     # CI shells end with 'exit $LASTEXITCODE': the 3 above is not the result of these tests.
     $global:LASTEXITCODE = 0
 } finally {

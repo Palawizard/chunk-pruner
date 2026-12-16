@@ -21,6 +21,7 @@ param(
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'vanilla-server.ps1')
 . (Join-Path $PSScriptRoot 'smoke-scenarios.ps1')
+. (Join-Path $PSScriptRoot 'smoke-verdict.ps1')
 
 $band = (Get-VersionMatrix).bands | Where-Object { $_.id -eq $BandId } | Select-Object -First 1
 if (-not $band) { throw "Unknown band '$BandId'." }
@@ -135,7 +136,8 @@ function Get-ServerLog {
 
 function Invoke-Server {
     # Boots the server, runs $WhileRunning once it is ready, stops it over RCON and returns the
-    # log of this boot. A failure in $WhileRunning is thrown after the server stopped.
+    # log of this boot. Every problem, a failure in $WhileRunning included, is thrown in one report
+    # after the server stopped.
     param([string]$JavaExe, [string[]]$LaunchArgs, [string]$Boot, [scriptblock]$WhileRunning)
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
     $stderr = Join-Path $serverDir 'smoke.stderr.log'
@@ -154,50 +156,46 @@ function Invoke-Server {
     }
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
     $process = Start-Process @startArgs
+    # Windows PowerShell 5.1 only keeps the exit code of a process whose handle was read.
+    $null = $process.Handle
 
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $started = $false
-    $stopSent = $false
-    $scenarioDone = $false
     $scenarioError = $null
+    $rconError = $null
+    $killed = $false
     $script:serverProcess = $process
     try {
-        while ((Get-Date) -lt $deadline -and -not $process.HasExited) {
-            $log = Get-ServerLog
-            $started = $log -match 'Done \([^)]+\)! For help'
-            if ($started -and -not $scenarioDone) {
-                $scenarioDone = $true
-                if ($WhileRunning) {
-                    try { & $WhileRunning } catch { $scenarioError = $_ }
-                }
-            }
-            if ($started -and -not $stopSent) {
-                Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Retries 30 | Out-Null
-                $stopSent = $true
-            }
+        while (-not $started -and (Get-Date) -lt $deadline -and -not $process.HasExited) {
             Start-Sleep -Seconds 1
+            $started = (Get-ServerLog) -match 'Done \([^)]+\)! For help'
         }
-        if ($stopSent -and -not $process.HasExited) { $process.WaitForExit(60000) | Out-Null }
+        if ($started) {
+            if ($WhileRunning) {
+                try { & $WhileRunning } catch { $scenarioError = $_.Exception.Message }
+            }
+            try {
+                Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Retries 30 | Out-Null
+                $process.WaitForExit(60000) | Out-Null
+            } catch { $rconError = $_.Exception.Message }
+        }
     } finally {
         if (-not $process.HasExited) {
+            $killed = $true
             Write-Host '  server still running, killing it'
-            try { $process.Kill($true) } catch { & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null }
-            $process.WaitForExit(30000) | Out-Null
+            Stop-ProcessTree $process
         }
     }
 
     $log = Get-ServerLog
-    $tail = (Get-Content -LiteralPath $stderr -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
-    if (-not $started) { throw "$BandId/$Loader never reached 'Done! For help'.$([Environment]::NewLine)$tail" }
-    $loadedLine = ($log -split "`r?`n" | Where-Object { $_.Contains($expectedLine) } | Select-Object -First 1)
-    if (-not $loadedLine) { throw "$BandId/$Loader started, but the log has no '$expectedLine' line." }
-    if (-not $stopSent) { throw "$BandId/$Loader could not be stopped over RCON." }
-    if ($log -notmatch 'Stopping (the )?server') { throw "$BandId/$Loader did not log a clean shutdown." }
-    # Forge reads the mod's pack.mcmeta for the mod's resources and warns when it is missing or not valid.
-    $packProblem = @($log -split "`r?`n" | Where-Object { $_ -match '/(WARN|ERROR)\].*mod:chunkpruner' }) | Select-Object -First 1
-    if ($packProblem) { throw "$BandId/$Loader warned about the mod's resources: $($packProblem.Trim())" }
-    if ($scenarioError) { throw "$BandId/$Loader, $Boot`: $($scenarioError.Exception.Message)" }
-    Write-Host "  log: $($loadedLine.Trim())"
+    $exitCode = $null
+    if ($process.HasExited) { $exitCode = $process.ExitCode }
+    $nl = [Environment]::NewLine
+    $outputTail = @($stdout, $stderr | ForEach-Object { Get-Content -LiteralPath $_ -Tail 30 -ErrorAction SilentlyContinue }) -join $nl
+    $problems = @(Get-SmokeProblems -Log $log -LoadedLine $expectedLine -Started $started -ScenarioError $scenarioError `
+            -RconError $rconError -Killed $killed -ExitCode $exitCode -OutputTail $outputTail)
+    if ($problems.Count -gt 0) { throw "$BandId/$Loader, $Boot`:$nl- $($problems -join "$nl- ")" }
+    Write-Host "  log: $expectedLine"
     return $log
 }
 
