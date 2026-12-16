@@ -76,8 +76,10 @@ function Wait-ServerStopped {
     # exited with code 0. It logs "Stopping server" before it saves, so that line proves nothing.
     param([System.Diagnostics.Process]$Process, [string]$ServerDir, [int]$Seconds = 120)
     if (-not $Process.WaitForExit($Seconds * 1000)) { throw "The server did not stop within $Seconds s." }
+    # Only the wait without a limit also waits for the last lines of a redirected output.
+    $Process.WaitForExit()
     if ($Process.ExitCode -ne 0) { throw "The server exited with code $($Process.ExitCode) after the stop command." }
-    $saveProblem = Get-SaveProblem (Get-ServerLogText $ServerDir)
+    $saveProblem = Get-SaveProblem (Get-ServerOutput $ServerDir)
     if ($saveProblem) { throw "The server $saveProblem" }
 }
 
@@ -96,6 +98,13 @@ function Get-SaveProblem {
     if ($Log -notmatch 'Starting minecraft server version 26\.' -and $end -notmatch 'All dimensions are saved') {
         return 'did not finish saving the world when it stopped.'
     }
+}
+
+function Get-ServerOutput {
+    # Everything the server printed since it started. logs/latest.log misses the lines before
+    # midnight: the game archives it when the date changes.
+    param([string]$ServerDir)
+    return Get-Content -LiteralPath (Join-Path $ServerDir 'server.stdout.log') -Raw
 }
 
 function Get-ServerLogText {

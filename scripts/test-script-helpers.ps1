@@ -368,9 +368,17 @@ try {
         $null = $process.Handle
         return $process
     }
-    Assert-That ($null -eq (Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir })) 'Wait-ServerStopped accepts a server that saved and exited with code 0'
+    # The game archived logs/latest.log at midnight, in the middle of the stop.
+    $latestLog = Join-Path $dir 'logs/latest.log'
+    $serverOutput = Join-Path $dir 'server.stdout.log'
+    Set-Content -LiteralPath $latestLog -Encoding ascii -Value '[00:00:00] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved'
+    Set-Content -LiteralPath $serverOutput -Encoding ascii -Value $bootLog
+    Assert-That ($null -eq (Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir })) 'Wait-ServerStopped accepts a server that saved, around midnight too, and exited with code 0'
     Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 1) -ServerDir $dir }) -like '*exited with code 1*') 'Wait-ServerStopped fails on a non-zero exit code'
-    Set-Content -LiteralPath (Join-Path $dir 'logs/latest.log') -Encoding ascii -Value '[12:00:00] [Server thread/INFO]: Stopping server'
+    Set-Content -LiteralPath $latestLog -Encoding ascii -Value $bootLog
+    Set-Content -LiteralPath $serverOutput -Encoding ascii -Value "[23:59:00] [IO-Worker-1/ERROR]: Failed to store chunk [1, 2]`n$bootLog"
+    Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir }) -like '*Failed to store chunk*') 'Wait-ServerStopped fails on a chunk lost before midnight'
+    Set-Content -LiteralPath $serverOutput -Encoding ascii -Value '[12:00:00] [Server thread/INFO]: Stopping server'
     Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir }) -like '*did not save overworld*') 'Wait-ServerStopped fails without the end of the save'
 
     $shellExe = (Get-Process -Id $PID).Path
