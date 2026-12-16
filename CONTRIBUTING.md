@@ -59,6 +59,7 @@ The scripts run on PowerShell 7 (`pwsh`, Windows, Linux or macOS) and on Windows
 ./scripts/prod-smoke-all.ps1 -SkipBuild                          every band and loader on a real server
 ./scripts/check-release-artifacts.ps1 -SkipBuild                 contents of the built JARs and java -jar --help
 ./scripts/check-powershell-compat.ps1                            the scripts parse on Windows PowerShell 5.1
+./scripts/test-script-helpers.ps1                                tests of the script helpers, no server started
 ./scripts/make-fixture-world.ps1 -Minecraft 1.21.1               make a fixture world on the vanilla server
 ./scripts/check-pruned-world.ps1 -Minecraft 1.21.1 -World <path> open a pruned copy of a world on the vanilla server
 ./scripts/check-played-world.ps1 -Jar <1.21.1 band JAR>          prune a world played with the real client (needs a desktop)
@@ -69,7 +70,7 @@ The scripts run on PowerShell 7 (`pwsh`, Windows, Linux or macOS) and on Windows
 
 Fixture worlds and the tests built on them are described in [docs/TESTING.md](docs/TESTING.md). To run the core tests on normal-terrain worlds made with `make-fixture-world.ps1 -LevelType normal -OutputRoot build/generated-worlds`, pass `-PgeneratedWorlds=../build/generated-worlds` to `./gradlew test` in `core/`.
 
-Band ids and loaders are listed in `versions/version-matrix.json`. Server installs are cached in `build/prod-smoke`, and `prod-smoke-all.ps1` skips a JAR that already passed. To fix formatting, run `./gradlew spotlessApply` in `core/` or in a band folder, `./gradlew -p ../versions spotlessApply` in `core/` for the code under `versions/shared` and `versions/common-*`, and `./gradlew -p ../testmod spotlessApply` in `core/` for the test tools under `testmod/`.
+Band ids and loaders are listed in `versions/version-matrix.json`. Server installs are cached in `build/prod-smoke`, and `prod-smoke-all.ps1 -SkipBuild` skips a band and loader that already passed with the same JAR, smoke scripts, join client, version matrix and `gradle.properties` files. To fix formatting, run `./gradlew spotlessApply` in `core/` or in a band folder, `./gradlew -p ../versions spotlessApply` in `core/` for the code under `versions/shared` and `versions/common-*`, and `./gradlew -p ../testmod spotlessApply` in `core/` for the test tools under `testmod/`.
 
 ## Releases
 

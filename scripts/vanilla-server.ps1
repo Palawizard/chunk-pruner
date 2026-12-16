@@ -48,9 +48,10 @@ function Install-VanillaServer {
 }
 
 function Write-VanillaServerConfig {
+    # The servers run in offline mode: only this machine can join them or reach their RCON port.
     param([string]$ServerDir, [string[]]$Properties)
     Set-Content -LiteralPath (Join-Path $ServerDir 'eula.txt') -Value 'eula=true' -Encoding ascii
-    Set-Content -LiteralPath (Join-Path $ServerDir 'server.properties') -Value $Properties -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $ServerDir 'server.properties') -Value (@('server-ip=127.0.0.1') + $Properties) -Encoding ascii
 }
 
 function Start-VanillaServer {
@@ -64,7 +65,54 @@ function Start-VanillaServer {
         PassThru               = $true
     }
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
-    return Start-Process @startArgs
+    $process = Start-Process @startArgs
+    # Windows PowerShell 5.1 only keeps the exit code of a process whose handle was read.
+    $null = $process.Handle
+    return $process
+}
+
+function Wait-ServerStopped {
+    # Waits for a server that was sent the stop command, and fails unless it saved its world and
+    # exited with code 0. It logs "Stopping server" before it saves, so that line proves nothing.
+    param([System.Diagnostics.Process]$Process, [string]$ServerDir, [int]$Seconds = 120)
+    if (-not $Process.WaitForExit($Seconds * 1000)) { throw "The server did not stop within $Seconds s." }
+    # Only the wait without a limit also waits for the last lines of a redirected output.
+    $Process.WaitForExit()
+    if ($Process.ExitCode -ne 0) { throw "The server exited with code $($Process.ExitCode) after the stop command." }
+    $saveProblem = Get-SaveProblem (Get-ServerOutput $ServerDir)
+    if ($saveProblem) { throw "The server $saveProblem" }
+}
+
+function Get-SaveFailure {
+    # Returns the first line where the game says that it could not write a part of the world.
+    param([string]$Log)
+    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save (level|player data).*|Could not save data.*|Couldn''t save (stats|player advancements).*|Failed to synchronize chunks.*|Exception (stopping the server|closing the level).*')
+    if ($failure.Success) { return $failure.Value.Trim() }
+}
+
+function Get-SaveProblem {
+    # Returns what the log shows missing or failed in the save of a stopped server, nothing when it
+    # is complete. Minecraft 26.3 logs each dimension but no longer "All dimensions are saved".
+    param([string]$Log)
+    # The whole boot counts: the game does not write a chunk again at the stop when its write failed.
+    $failure = Get-SaveFailure $Log
+    if ($failure) { return "failed to save the world: $failure" }
+    $stop = $Log.LastIndexOf('Stopping server')
+    if ($stop -lt 0) { return 'did not log that it was stopping.' }
+    $end = $Log.Substring($stop)
+    $missing = @('overworld', 'the_nether', 'the_end' | Where-Object { $end -notmatch "Saving chunks for level '.*'/minecraft:$_" })
+    if ($missing.Count -gt 0) { return "did not save $($missing -join ', ') when it stopped." }
+    if ($Log -notmatch 'Starting minecraft server version 26\.' -and $end -notmatch 'All dimensions are saved') {
+        return 'did not finish saving the world when it stopped.'
+    }
+}
+
+function Get-ServerOutput {
+    # Everything the server printed since it started. logs/latest.log misses the lines before
+    # midnight: the game archives it when the date changes.
+    param([string]$ServerDir)
+    # The cast makes an empty text of a file that is still empty.
+    return [string](Get-Content -LiteralPath (Join-Path $ServerDir 'server.stdout.log') -Raw)
 }
 
 function Get-ServerLogText {
@@ -89,10 +137,20 @@ function Wait-ServerLog {
 }
 
 function Stop-ProcessTree {
+    # Kills a process that is still running, with its children. It runs in finally blocks, so a
+    # failure is printed and not thrown: it must not hide the error that led there.
     param([System.Diagnostics.Process]$Process)
     if ($Process.HasExited) { return }
-    try { $Process.Kill() } catch { Write-Host "  could not kill process $($Process.Id)" }
-    $Process.WaitForExit(30000) | Out-Null
+    $killError = ''
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        # The .NET Framework has no Kill(bool).
+        $killError = (Invoke-NativeCapture -FilePath 'taskkill.exe' -Arguments @('/PID', "$($Process.Id)", '/T', '/F')).Output
+    } else {
+        try { $Process.Kill($true) } catch { $killError = $_.Exception.Message }
+    }
+    if (-not $Process.WaitForExit(30000)) {
+        Write-Host "  process $($Process.Id) is still running after being killed, stop it by hand: $killError" -ForegroundColor Red
+    }
 }
 
 function Read-RconBytes {
@@ -131,29 +189,44 @@ function Read-RconReply {
 }
 
 function Invoke-Rcon {
-    # Sends one command and returns the server's answer. Each command is also appended to
-    # $script:rconLog so the fixture note can list them.
-    param([int]$Port, [string]$Password, [string]$Command, [int]$Retries = 0)
-    for ($attempt = 0; $attempt -le $Retries; $attempt++) {
+    # Sends one command and returns the server's answer. The listener opens a little after the
+    # "Done" line, so the connection and the login are retried. The command is sent only once:
+    # after a lost answer the server may have run it. With a pattern, an answer that does not match
+    # it is an error: RCON itself reports a refused command like any other. Each command is also
+    # appended to $script:rconLog so the fixture note can list them.
+    param([int]$Port, [string]$Password, [string]$Command, [string]$Pattern, [int]$Retries = 0)
+    $attempt = 0
+    while ($true) {
         $client = New-Object System.Net.Sockets.TcpClient
         try {
             $client.Connect('127.0.0.1', $Port)
             $stream = $client.GetStream()
             $stream.ReadTimeout = 15000
             Send-RconRequest -Stream $stream -RequestId 1 -Type 3 -Body $Password
-            if ((Read-RconReply -Stream $stream).Id -ne 1) { throw 'RCON authentication failed.' }
-            Send-RconRequest -Stream $stream -RequestId 2 -Type 2 -Body $Command
-            $answer = (Read-RconReply -Stream $stream).Body.Trim()
-            $script:rconLog += , @{ Time = (Get-Date).ToUniversalTime().ToString('HH:mm:ss'); Command = $Command; Answer = $answer }
-            Write-Host "  rcon> $Command -> $answer"
-            return $answer
+            $loginId = (Read-RconReply -Stream $stream).Id
+            break
         } catch {
-            if ($attempt -ge $Retries) { throw }
-            Start-Sleep -Seconds 1
-        } finally {
             $client.Dispose()
+            $attempt++
+            if ($attempt -gt $Retries) { throw "RCON on port ${Port}: no login after $attempt attempt(s): $($_.Exception.Message)" }
+            Start-Sleep -Seconds 1
         }
     }
+    try {
+        if ($loginId -ne 1) { throw 'the server refused the password.' }
+        # The server thread can be busy generating terrain for a while before it answers.
+        $stream.ReadTimeout = 60000
+        Send-RconRequest -Stream $stream -RequestId 2 -Type 2 -Body $Command
+        $answer = (Read-RconReply -Stream $stream).Body.Trim()
+    } catch {
+        throw "RCON '$Command' on port $Port failed: $($_.Exception.Message)"
+    } finally {
+        $client.Dispose()
+    }
+    $script:rconLog += , @{ Time = (Get-Date).ToUniversalTime().ToString('HH:mm:ss'); Command = $Command; Answer = $answer }
+    Write-Host "  rcon> $Command -> $answer"
+    if ($Pattern -and $answer -notmatch $Pattern) { throw "RCON '$Command' answered '$answer', expected /$Pattern/." }
+    return $answer
 }
 
 function Install-JoinBotClasses {
@@ -169,8 +242,11 @@ function Install-JoinBotClasses {
 function Start-JoinBotProcess {
     param([string]$JavaExe, [string]$ClassDir, [string]$WorkDir, [int]$Port, [int]$Protocol, [string]$Name,
         [int]$StaySeconds, [int]$ViewDistance)
+    # Stop-JoinBot creates this file; one left by an earlier run would make the client leave at once.
+    $leaveFile = Get-JoinBotLeaveFile $WorkDir $Name
+    if (Test-Path -LiteralPath $leaveFile) { Remove-Item -LiteralPath $leaveFile }
     $botArgs = @('-cp', $ClassDir, 'JoinBot', '--port', "$Port", '--protocol', "$Protocol", '--name', $Name,
-        '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120', '--view-distance', "$ViewDistance")
+        '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120', '--view-distance', "$ViewDistance", '--leave-file', (Split-Path -Leaf $leaveFile))
     $startArgs = @{
         FilePath               = $JavaExe
         ArgumentList           = $botArgs
@@ -183,16 +259,24 @@ function Start-JoinBotProcess {
     return Start-Process @startArgs
 }
 
-function Assert-JoinBotKicked {
-    # After an RCON kick the client must log the server's disconnect with its reason, even when a
-    # write failed on the closed connection first.
-    param([System.Diagnostics.Process]$Process, [string]$WorkDir, [string]$Name, [string]$Reason)
-    if (-not $Process.WaitForExit(30000)) { throw "The join bot $Name did not exit within 30 s of its kick." }
+function Get-JoinBotLeaveFile {
+    param([string]$WorkDir, [string]$Name)
+    return Join-Path $WorkDir "bot-$Name.leave"
+}
+
+function Stop-JoinBot {
+    # Asks the client to leave by itself, as a player does. A kick is not used to end the join: when
+    # the server closes a connection that still has unread packets of the client, Windows can drop
+    # the disconnect packet before the client reads it.
+    param([System.Diagnostics.Process]$Process, [string]$WorkDir, [string]$Name)
+    if ($Process.HasExited) { throw "The join client $Name did not stay until it was asked to leave: $(Get-JoinBotLog $WorkDir $Name)" }
+    New-Item -ItemType File -Path (Get-JoinBotLeaveFile $WorkDir $Name) -Force | Out-Null
+    if (-not $Process.WaitForExit(30000)) { throw "The join client $Name did not leave within 30 s." }
     # The overload without a timeout also waits for the redirected output to be written.
     $Process.WaitForExit()
     $text = Get-JoinBotLog $WorkDir $Name
-    if ($text -notmatch "disconnected by the server, joined true, reason: .*$([regex]::Escape($Reason))") {
-        throw "The join bot $Name did not report its kick with the reason '$Reason': $text"
+    if ($text -notmatch 'joined the world' -or $text -notmatch 'left after staying') {
+        throw "The join client $Name did not join, or did not leave by itself: $text"
     }
 }
 

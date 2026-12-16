@@ -14,6 +14,7 @@ param(
 # world of the band's Minecraft version, leaving a backup and no journal.
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+Assert-BandSelection -OnlyBands $OnlyBands
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $modProps = Get-ModProperties

@@ -1,0 +1,14 @@
+[18:57:08] [main/INFO]: [chunkpruner] loaded on fabric, band 26.3
+[18:57:09] [Server thread/INFO]: Starting minecraft server version 26.3
+[18:57:09] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:57:11] [Server thread/INFO]: Done (1.418s)! For help, type "help"
+[18:57:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:overworld
+[18:57:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:the_end
+[18:57:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:the_nether
+[18:57:11] [Server thread/INFO]: System chat: [Rcon: Stopping the server]
+[18:57:11] [Server thread/INFO]: Stopping server
+[18:57:11] [Server thread/INFO]: Saving players
+[18:57:11] [Server thread/INFO]: Saving worlds
+[18:57:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:overworld
+[18:57:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:the_end
+[18:57:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:the_nether

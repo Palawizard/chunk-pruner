@@ -67,12 +67,20 @@ function Test-RegionFull([int]$Rx, [int]$Rz) {
     return $true
 }
 
-function Send-Quiet([string]$Command) {
+function Send-Quiet([string]$Command, [string]$Pattern) {
     # Invoke-Rcon prints every command; the region loop sends thousands.
-    # A /forceload add can hold the server thread for several seconds; a lost answer is sent again.
-    $answer = Invoke-Rcon -Port $RconPort -Password $password -Command $Command -Retries 5 6>$null
-    $script:rconLog = @()
-    return $answer
+    # A /forceload add can hold the server thread past the answer timeout. Invoke-Rcon never sends a
+    # command twice, but every command sent here can run twice without harm, so it is sent again.
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            $answer = Invoke-Rcon -Port $RconPort -Password $password -Command $Command -Pattern $Pattern 6>$null
+            $script:rconLog = @()
+            return $answer
+        } catch {
+            if ($attempt -ge 6) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
 }
 
 function Test-RegionLoaded([int]$Rx, [int]$Rz) {
@@ -82,6 +90,16 @@ function Test-RegionLoaded([int]$Rx, [int]$Rz) {
         if ((Send-Quiet "execute $($conditions -join ' ')") -notmatch 'Test passed') { return $false }
     }
     return $true
+}
+
+function Save-Batch([object[]]$Group) {
+    # The game answers "Saved the game" even when it could not write a chunk, so the batch is
+    # recorded only once its log shows no failed write.
+    Send-Quiet 'save-all flush' -Pattern 'Saved the game' | Out-Null
+    Send-Quiet 'forceload remove all' -Pattern 'Unmarked' | Out-Null
+    $failure = Get-SaveFailure (Get-ServerOutput $serverDir)
+    if ($failure) { throw "The server failed to save the last batch, run the script again to generate it: $failure" }
+    Add-Content -LiteralPath $doneFile -Value @($Group | ForEach-Object { "$($_[0]) $($_[1])" }) -Encoding ascii
 }
 
 $half = [int][Math]::Floor($Side / 2)
@@ -104,10 +122,12 @@ $startArgs = @{
 }
 if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
 $server = Start-Process @startArgs
+# Windows PowerShell 5.1 only keeps the exit code of a process whose handle was read.
+$null = $server.Handle
 $started = Get-Date
 try {
     Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Done \([^)]+\)! For help' -Seconds 600
-    Send-Quiet 'list' | Out-Null
+    Send-Quiet 'list' -Pattern 'players online' | Out-Null
     $done = 0
     for ($i = 0; $i -lt $all.Count; $i += $Batch) {
         $group = $all[$i..([Math]::Min($i + $Batch, $all.Count) - 1)]
@@ -127,21 +147,21 @@ try {
                 Start-Sleep -Milliseconds 500
             }
         }
-        # The batch is recorded only once its chunks are on disk.
-        Send-Quiet 'save-all flush' | Out-Null
-        Send-Quiet 'forceload remove all' | Out-Null
-        Add-Content -LiteralPath $doneFile -Value @($group | ForEach-Object { "$($_[0]) $($_[1])" }) -Encoding ascii
+        Save-Batch $group
         $done += $group.Count
         $elapsed = ((Get-Date) - $started).TotalSeconds
         Write-Host ("{0}/{1} regions done ({2:N0} s)" -f $done, $all.Count, $elapsed)
     }
-    Send-Quiet 'save-all flush' | Out-Null
-    Send-Quiet 'stop' | Out-Null
-    if (-not $server.WaitForExit(600000)) { throw 'The server did not stop within 10 minutes.' }
+    Send-Quiet 'save-all flush' -Pattern 'Saved the game' | Out-Null
+    Invoke-Rcon -Port $RconPort -Password $password -Command 'stop' -Pattern 'Stopping the server' -Retries 5 | Out-Null
+    Wait-ServerStopped -Process $server -ServerDir $serverDir -Seconds 600
 } finally {
     if (-not $server.HasExited) {
         # On an error or Ctrl+C, the server saves what it generated before it is stopped for good.
-        try { Send-Quiet 'stop' | Out-Null; $server.WaitForExit(120000) | Out-Null } catch { }
+        try {
+            Invoke-Rcon -Port $RconPort -Password $password -Command 'stop' -Pattern 'Stopping the server' -Retries 5 | Out-Null
+            $server.WaitForExit(120000) | Out-Null
+        } catch { Write-Host "  the server could not be stopped, its last chunks may be lost: $($_.Exception.Message)" -ForegroundColor Red }
     }
     Stop-ProcessTree $server
 }

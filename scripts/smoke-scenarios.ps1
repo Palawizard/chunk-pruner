@@ -2,7 +2,7 @@
 # vanilla-server.ps1. They use its variables ($band, $BandId, $Loader, $modProps, $serverDir,
 # $ServerPort, $RconPort, $rconPassword, $TimeoutMinutes, $OnWindows) and run over five boots of
 # the same world:
-#   1. S9: the headless join client, a vanilla client without the mod, joins, travels and is kicked.
+#   1. S9: the headless join client, a vanilla client without the mod, joins, travels and leaves.
 #      S10: with a dry run scheduled and no dry-run report yet, `schedule prune` is refused.
 #   2. The scheduled dry run runs at startup, before the levels load; `schedule prune` is accepted.
 #   3. The scheduled prune runs at startup, with a backup; the world then loads without region
@@ -42,12 +42,12 @@ function Install-SmokePermissionPack {
 }
 
 function Assert-SmokePermission {
-    Invoke-SmokeRcon -Command 'function chunkpruner_smoke:allowed' | Out-Null
-    $owner = Invoke-SmokeRcon -Command 'function chunkpruner_smoke:owner'
+    # Minecraft 1.20.1 answers "Executed 1 command(s) from function", later versions "Running function".
+    Invoke-SmokeRcon -Command 'function chunkpruner_smoke:allowed' -Pattern "^(Executed 1 command\(s\) from|Running) function '?chunkpruner_smoke:allowed" | Out-Null
+    Invoke-SmokeRcon -Command 'function chunkpruner_smoke:owner' -Pattern 'Unknown function chunkpruner_smoke:owner' | Out-Null
     $log = Get-ServerLog
     if ($log -notmatch 'chunkpruner-smoke-allowed') { throw 'The smoke data pack did not load: its level 2 function did not run.' }
-    if ($owner -match 'Scheduled:') { throw "A function at permission level 3 ran /chunkpruner: '$owner'." }
-    if ($log -notmatch 'Failed to load function chunkpruner_smoke:owner') { throw "The function with /chunkpruner loaded at permission level 3 (RCON answered '$owner')." }
+    if ($log -notmatch 'Failed to load function chunkpruner_smoke:owner') { throw "The function with /chunkpruner loaded at permission level 3." }
     Write-Host '  /chunkpruner needs permission level 4: a level 3 function with it does not load'
 }
 
@@ -104,10 +104,7 @@ function Invoke-SmokeRefusedBoot {
     try {
         if (-not $process.WaitForExit($TimeoutMinutes * 60000)) { throw "$BandId/$Loader kept running with an unfinished run." }
     } finally {
-        if (-not $process.HasExited) {
-            try { $process.Kill($true) } catch { & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null }
-            $process.WaitForExit(30000) | Out-Null
-        }
+        Stop-ProcessTree $process
     }
     $log = Get-ServerLog
     if ($log -match 'Done \([^)]+\)! For help') { throw "$BandId/$Loader loaded a world with an unfinished run." }
@@ -121,9 +118,7 @@ function Invoke-SmokeRefusedBoot {
 
 function Invoke-SmokeRcon {
     param([string]$Command, [string]$Pattern)
-    $answer = Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Retries 30
-    if ($Pattern -and $answer -notmatch $Pattern) { throw "RCON '$Command' answered '$answer', expected /$Pattern/." }
-    return $answer
+    return Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $Command -Pattern $Pattern -Retries 30
 }
 
 function Get-SmokeWorld {
@@ -150,7 +145,7 @@ function Assert-SmokeLog {
 
 function Invoke-SmokeJoin {
     # S9: a client without the mod joins, moves far away (the server generates a second area there)
-    # and leaves when kicked.
+    # and leaves.
     param([string]$JavaExe)
     $settings = Get-FixtureVersion $band.compileTarget
     Install-JoinBotClasses -JavaExe $JavaExe -Destination (Join-Path $serverDir 'join-bot')
@@ -168,8 +163,8 @@ function Invoke-SmokeJoin {
             $answer = Invoke-SmokeRcon -Command 'fill 798 119 798 802 119 802 minecraft:glass'
         } while ($answer -notmatch 'Successfully filled' -and (Get-Date) -lt $deadline)
         if ($answer -notmatch 'Successfully filled') { throw "The fill at the teleport destination answered '$answer' after 40 s." }
-        Invoke-SmokeRcon -Command 'kick S9Bot Smoke done' -Pattern 'Kicked' | Out-Null
-        Assert-JoinBotKicked -Process $bot -WorkDir $serverDir -Name 'S9Bot' -Reason 'Smoke done'
+        Stop-JoinBot -Process $bot -WorkDir $serverDir -Name 'S9Bot'
+        Wait-ServerLog -ServerDir $serverDir -Process $script:serverProcess -Pattern 'S9Bot left the game' -Seconds 60 -Offset $offset
         Write-Host '  S9: a client without the mod joined, moved and left normally'
     } finally {
         Stop-ProcessTree $bot
