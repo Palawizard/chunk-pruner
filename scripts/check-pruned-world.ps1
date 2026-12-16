@@ -104,7 +104,7 @@ try {
     Stop-ProcessTree $server
 }
 
-$log = Get-ServerLogText $serverDir
+$log = Get-ServerOutput $serverDir
 $problems = @($log -split "`r?`n" | Where-Object {
         $_ -match '/ERROR\]' -or $_ -match "Couldn't load chunk|invalid sector|is truncated|stream is missing|invalid chunk stream|wrong location"
     })

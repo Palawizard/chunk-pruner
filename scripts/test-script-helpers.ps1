@@ -381,6 +381,11 @@ try {
     Set-Content -LiteralPath $serverOutput -Encoding ascii -Value '[12:00:00] [Server thread/INFO]: Stopping server'
     Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir }) -like '*did not save overworld*') 'Wait-ServerStopped fails without the end of the save'
 
+    # Once the server has stopped, a check on latest.log would miss the errors before midnight.
+    $partial = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'check-*-world.ps1' -File |
+            Select-String -SimpleMatch '$log = Get-ServerLogText' | ForEach-Object { "$($_.Filename):$($_.LineNumber)" })
+    Assert-That ($partial.Count -eq 0) "the world checks read the whole output of the stopped server ($($partial -join ', '))"
+
     # Save-Batch of the benchmark world, with the answers of a server that saved.
     . ([scriptblock]::Create((Get-FunctionSource 'make-benchmark-world.ps1' 'Save-Batch')))
     function Send-Quiet([string]$Command, [string]$Pattern) { }

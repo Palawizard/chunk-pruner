@@ -298,7 +298,7 @@ try {
     if ($client) { Stop-RealClientProcess -Client $client }
     Stop-ProcessTree $server
 }
-$log = Get-ServerLogText $serverDir
+$log = Get-ServerOutput $serverDir
 # The offline server still asks Mojang for its signing key and logs an error when the network fails.
 $regionProblems = @($log -split "`r?`n" | Where-Object {
         ($_ -match '/ERROR\]' -and $_ -notmatch 'Yggdrasil Key Fetcher/ERROR\]') -or
