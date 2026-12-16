@@ -14,6 +14,7 @@ param(
 # change to one of them is always tested again.
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+Assert-BandSelection -OnlyBands $OnlyBands -OnlyLoaders $OnlyLoaders
 
 $bandScript = Join-Path $PSScriptRoot 'prod-smoke.ps1'
 $resultsPath = Join-Path $ProjectRoot 'build/prod-smoke/results.json'
