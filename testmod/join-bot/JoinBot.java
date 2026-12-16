@@ -9,6 +9,8 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,9 +23,10 @@ import java.util.zip.Inflater;
 /**
  * Dev-only headless client for the fixture worlds and the smoke tests: logs in to an offline-mode
  * server as a vanilla client, joins the world, answers keep-alives and teleports, reports its
- * position after each teleport and then every second, and reports how the join ended. It never
- * ships in a mod JAR. Packet ids and layouts come from each version's decompiled sources and data
- * reports (see the profiles below and testmod/join-bot/README.md).
+ * position after each teleport and then every second, leaves at the end of its stay or once its
+ * leave file exists, and reports how the join ended. It never ships in a mod JAR. Packet ids and
+ * layouts come from each version's decompiled sources and data reports (see the profiles below and
+ * testmod/join-bot/README.md).
  *
  * <p>Run with any JDK 17 or later: {@code java JoinBot.java --port 25566 --protocol 763 --name Bot}.
  * Exit codes: 0 joined and stayed, 2 usage error, 3 disconnected by the server, 4 network error
@@ -184,6 +187,7 @@ public final class JoinBot {
     private final int viewDistance;
     private final long staySeconds;
     private final long timeoutSeconds;
+    private final Path leaveFile;
 
     private DataInputStream in;
     private OutputStream out;
@@ -200,7 +204,15 @@ public final class JoinBot {
     private float yRot;
     private float xRot;
 
-    private JoinBot(Profile profile, String host, int port, String name, int viewDistance, long stay, long timeout) {
+    private JoinBot(
+            Profile profile,
+            String host,
+            int port,
+            String name,
+            int viewDistance,
+            long stay,
+            long timeout,
+            Path leaveFile) {
         this.profile = profile;
         this.host = host;
         this.port = port;
@@ -208,6 +220,7 @@ public final class JoinBot {
         this.viewDistance = viewDistance;
         this.staySeconds = stay;
         this.timeoutSeconds = timeout;
+        this.leaveFile = leaveFile;
     }
 
     public static void main(String[] args) {
@@ -215,7 +228,8 @@ public final class JoinBot {
         for (int i = 0; i < args.length; i++) {
             if (!args[i].startsWith("--") || i + 1 >= args.length) {
                 System.err.println("Usage: java JoinBot.java --port <port> --protocol <763|767|777> --name <name>"
-                        + " [--host 127.0.0.1] [--stay-seconds 5] [--timeout-seconds 120] [--view-distance 8]");
+                        + " [--host 127.0.0.1] [--stay-seconds 5] [--timeout-seconds 120] [--view-distance 8]"
+                        + " [--leave-file <path>]");
                 System.exit(EXIT_USAGE);
             }
             options.put(args[i].substring(2), args[++i]);
@@ -230,6 +244,7 @@ public final class JoinBot {
             System.err.println("--port, --name and a known --protocol (763, 767 or 777) are required.");
             System.exit(EXIT_USAGE);
         }
+        String leaveFile = options.get("leave-file");
         JoinBot bot = new JoinBot(
                 profile,
                 options.getOrDefault("host", "127.0.0.1"),
@@ -237,7 +252,8 @@ public final class JoinBot {
                 options.get("name"),
                 Integer.parseInt(options.getOrDefault("view-distance", "8")),
                 Long.parseLong(options.getOrDefault("stay-seconds", "5")),
-                Long.parseLong(options.getOrDefault("timeout-seconds", "120")));
+                Long.parseLong(options.getOrDefault("timeout-seconds", "120")),
+                leaveFile == null ? null : Path.of(leaveFile));
         System.exit(bot.run());
     }
 
@@ -245,7 +261,7 @@ public final class JoinBot {
         log("connecting to " + host + ":" + port + " as " + name + " (Minecraft " + profile.minecraft() + ", protocol "
                 + profile.protocol() + ")");
         long deadline = System.currentTimeMillis() + timeoutSeconds * 1000;
-        long leaveAt = Long.MAX_VALUE;
+        long joinedAt = 0;
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, port), 10_000);
             in = new DataInputStream(socket.getInputStream());
@@ -253,8 +269,12 @@ public final class JoinBot {
             sendHandshakeAndHello();
             while (true) {
                 long now = System.currentTimeMillis();
-                if (joined && now >= leaveAt) {
-                    log("left after staying " + staySeconds + " s");
+                if (joined && joinedAt == 0) {
+                    joinedAt = now;
+                }
+                if (joined
+                        && (now - joinedAt >= staySeconds * 1000 || (leaveFile != null && Files.exists(leaveFile)))) {
+                    log("left after staying " + (now - joinedAt) / 1000 + " s");
                     return EXIT_STAYED;
                 }
                 if (positionKnown && now - lastMoveSent >= 1000) {
@@ -279,12 +299,16 @@ public final class JoinBot {
                 }
                 socket.setSoTimeout(30_000);
                 byte[] packet = readPacket(first);
-                Integer result = handle(new DataInputStream(new ByteArrayInputStream(packet)));
+                Integer result;
+                try {
+                    result = handle(new DataInputStream(new ByteArrayInputStream(packet)));
+                } catch (EOFException e) {
+                    // The whole packet is in memory: reading past its end is a decoding error of this
+                    // client, not the server closing the connection.
+                    throw new IOException("truncated packet of " + packet.length + " bytes in phase " + phase, e);
+                }
                 if (result != null) {
                     return result;
-                }
-                if (joined && leaveAt == Long.MAX_VALUE) {
-                    leaveAt = System.currentTimeMillis() + staySeconds * 1000;
                 }
             }
         } catch (EOFException e) {
@@ -632,7 +656,15 @@ public final class JoinBot {
     }
 
     private static long skip(DataInputStream input, long bytes) throws IOException {
-        input.readNBytes((int) bytes);
+        readExactly(input, (int) bytes);
+        return bytes;
+    }
+
+    private static byte[] readExactly(DataInputStream input, int length) throws IOException {
+        byte[] bytes = input.readNBytes(length);
+        if (bytes.length < length) {
+            throw new EOFException();
+        }
         return bytes;
     }
 
@@ -641,7 +673,7 @@ public final class JoinBot {
         if (length < 0 || length > MAX_PACKET) {
             throw new IOException("bad string length " + length);
         }
-        return new String(input.readNBytes(length), StandardCharsets.UTF_8);
+        return new String(readExactly(input, length), StandardCharsets.UTF_8);
     }
 
     private static int readVarInt(InputStream input) throws IOException {

@@ -21,6 +21,7 @@ param(
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'vanilla-server.ps1')
 . (Join-Path $PSScriptRoot 'smoke-scenarios.ps1')
+. (Join-Path $PSScriptRoot 'smoke-verdict.ps1')
 
 $band = (Get-VersionMatrix).bands | Where-Object { $_.id -eq $BandId } | Select-Object -First 1
 if (-not $band) { throw "Unknown band '$BandId'." }
@@ -70,8 +71,9 @@ function Install-InstallerServer {
     $log = Join-Path $serverDir 'install.log'
     # The installer writes its own log next to the current directory, so run it from the server folder.
     Push-Location -LiteralPath $serverDir
-    try { & $JavaExe '-jar' $installer '--installServer' $serverDir *> $log } finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { throw "installServer failed, see $log." }
+    try { $run = Invoke-NativeCapture -FilePath $JavaExe -Arguments @('-jar', $installer, '--installServer', $serverDir) } finally { Pop-Location }
+    Set-Content -LiteralPath $log -Value $run.Output -Encoding utf8
+    if ($run.Code -ne 0) { throw "installServer failed (exit code $($run.Code)), see $log." }
 }
 
 function Get-InstallerLaunchArgs {
@@ -93,8 +95,7 @@ function Get-InstallerLaunchArgs {
 }
 
 function Write-ServerConfig {
-    Set-Content -LiteralPath (Join-Path $serverDir 'eula.txt') -Value 'eula=true' -Encoding ascii
-    Set-Content -LiteralPath (Join-Path $serverDir 'server.properties') -Encoding ascii -Value (@(
+    Write-VanillaServerConfig -ServerDir $serverDir -Properties (@(
         'online-mode=false'
         "server-port=$ServerPort"
         'enable-rcon=true'
@@ -123,53 +124,6 @@ function Reset-ServerState {
     }
 }
 
-function Read-ExactBytes {
-    param([System.IO.Stream]$Stream, [int]$Count)
-    $buffer = New-Object byte[] $Count
-    $offset = 0
-    while ($offset -lt $Count) {
-        $read = $Stream.Read($buffer, $offset, $Count - $offset)
-        if ($read -le 0) { throw 'RCON connection closed.' }
-        $offset += $read
-    }
-    return , $buffer
-}
-
-function Send-RconPacket {
-    param([System.IO.Stream]$Stream, [int]$RequestId, [int]$Type, [string]$Body)
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
-    $length = 4 + 4 + $bytes.Length + 2
-    $packet = New-Object byte[] (4 + $length)
-    [Array]::Copy([BitConverter]::GetBytes([int]$length), 0, $packet, 0, 4)
-    [Array]::Copy([BitConverter]::GetBytes($RequestId), 0, $packet, 4, 4)
-    [Array]::Copy([BitConverter]::GetBytes($Type), 0, $packet, 8, 4)
-    [Array]::Copy($bytes, 0, $packet, 12, $bytes.Length)
-    $Stream.Write($packet, 0, $packet.Length)
-    $Stream.Flush()
-}
-
-function Read-RconPacketId {
-    param([System.IO.Stream]$Stream)
-    $lengthBytes = Read-ExactBytes -Stream $Stream -Count 4
-    $payload = Read-ExactBytes -Stream $Stream -Count ([BitConverter]::ToInt32($lengthBytes, 0))
-    return [BitConverter]::ToInt32($payload, 0)
-}
-
-function Stop-ServerWithRcon {
-    $client = New-Object System.Net.Sockets.TcpClient
-    try {
-        $client.Connect('127.0.0.1', $RconPort)
-        $stream = $client.GetStream()
-        $stream.ReadTimeout = 10000
-        Send-RconPacket -Stream $stream -RequestId 1 -Type 3 -Body $rconPassword
-        if ((Read-RconPacketId -Stream $stream) -ne 1) { throw 'RCON authentication failed.' }
-        Send-RconPacket -Stream $stream -RequestId 2 -Type 2 -Body 'stop'
-        Read-RconPacketId -Stream $stream | Out-Null
-    } finally {
-        $client.Dispose()
-    }
-}
-
 function Get-ServerLog {
     $latest = Join-Path $serverDir 'logs/latest.log'
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
@@ -182,13 +136,15 @@ function Get-ServerLog {
 
 function Invoke-Server {
     # Boots the server, runs $WhileRunning once it is ready, stops it over RCON and returns the
-    # log of this boot. A failure in $WhileRunning is thrown after the server stopped.
-    param([string]$JavaExe, [string[]]$LaunchArgs, [string]$Boot, [scriptblock]$WhileRunning)
+    # log of this boot. Every problem, a failure in $WhileRunning included, is thrown in one report
+    # after the server stopped.
+    param([string]$JavaExe, [string[]]$LaunchArgs, [string]$Boot, [scriptblock]$WhileRunning, [int]$StopSeconds = 60)
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
     $stderr = Join-Path $serverDir 'smoke.stderr.log'
     Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
     # The log of the previous boot would show its 'Done' line, and its checks, before this server starts.
-    Remove-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -Force -ErrorAction SilentlyContinue
+    $previousLog = Join-Path $serverDir 'logs/latest.log'
+    if (Test-Path -LiteralPath $previousLog) { Remove-Item -LiteralPath $previousLog -Force }
 
     Write-Host "Starting the $BandId/$Loader dedicated server with the release JAR ($Boot)"
     $startArgs = @{
@@ -201,52 +157,46 @@ function Invoke-Server {
     }
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
     $process = Start-Process @startArgs
+    # Windows PowerShell 5.1 only keeps the exit code of a process whose handle was read.
+    $null = $process.Handle
 
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $started = $false
-    $stopSent = $false
-    $rconFailures = 0
-    $scenarioDone = $false
     $scenarioError = $null
+    $rconError = $null
+    $killed = $false
     $script:serverProcess = $process
     try {
-        while ((Get-Date) -lt $deadline -and -not $process.HasExited) {
-            $log = Get-ServerLog
-            $started = $log -match 'Done \([^)]+\)! For help'
-            if ($started -and -not $scenarioDone) {
-                $scenarioDone = $true
-                if ($WhileRunning) {
-                    try { & $WhileRunning } catch { $scenarioError = $_ }
-                }
-            }
-            if ($started -and -not $stopSent) {
-                # The RCON listener can open a little after the "Done" line.
-                try { Stop-ServerWithRcon; $stopSent = $true }
-                catch { $rconFailures++; if ($rconFailures -gt 30) { throw "RCON stop failed: $($_.Exception.Message)" } }
-            }
+        while (-not $started -and (Get-Date) -lt $deadline -and -not $process.HasExited) {
             Start-Sleep -Seconds 1
+            $started = (Get-ServerLog) -match 'Done \([^)]+\)! For help'
         }
-        if ($stopSent -and -not $process.HasExited) { $process.WaitForExit(60000) | Out-Null }
+        if ($started) {
+            if ($WhileRunning) {
+                try { & $WhileRunning } catch { $scenarioError = "$($_.Exception.Message) ($(@($_.ScriptStackTrace -split "`r?`n")[0]))" }
+            }
+            try {
+                Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' -Pattern 'Stopping the server' -Retries 30 | Out-Null
+                $process.WaitForExit($StopSeconds * 1000) | Out-Null
+            } catch { $rconError = $_.Exception.Message }
+        }
     } finally {
         if (-not $process.HasExited) {
+            $killed = $true
             Write-Host '  server still running, killing it'
-            try { $process.Kill($true) } catch { & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null }
-            $process.WaitForExit(30000) | Out-Null
+            Stop-ProcessTree $process
         }
     }
 
     $log = Get-ServerLog
-    $tail = (Get-Content -LiteralPath $stderr -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
-    if (-not $started) { throw "$BandId/$Loader never reached 'Done! For help'.$([Environment]::NewLine)$tail" }
-    $loadedLine = ($log -split "`r?`n" | Where-Object { $_.Contains($expectedLine) } | Select-Object -First 1)
-    if (-not $loadedLine) { throw "$BandId/$Loader started, but the log has no '$expectedLine' line." }
-    if (-not $stopSent) { throw "$BandId/$Loader could not be stopped over RCON." }
-    if ($log -notmatch 'Stopping (the )?server') { throw "$BandId/$Loader did not log a clean shutdown." }
-    # Forge reads the mod's pack.mcmeta for the mod's resources and warns when it is missing or not valid.
-    $packProblem = @($log -split "`r?`n" | Where-Object { $_ -match '/(WARN|ERROR)\].*mod:chunkpruner' }) | Select-Object -First 1
-    if ($packProblem) { throw "$BandId/$Loader warned about the mod's resources: $($packProblem.Trim())" }
-    if ($scenarioError) { throw "$BandId/$Loader, $Boot`: $($scenarioError.Exception.Message)" }
-    Write-Host "  log: $($loadedLine.Trim())"
+    $exitCode = $null
+    if ($process.HasExited) { $exitCode = $process.ExitCode }
+    $nl = [Environment]::NewLine
+    $outputTail = @($stdout, $stderr | ForEach-Object { Get-Content -LiteralPath $_ -Tail 30 -ErrorAction SilentlyContinue }) -join $nl
+    $problems = @(Get-SmokeProblems -Log $log -LoadedLine $expectedLine -Started $started -ScenarioError $scenarioError `
+            -RconError $rconError -Killed $killed -ExitCode $exitCode -OutputTail $outputTail)
+    if ($problems.Count -gt 0) { throw "$BandId/$Loader, $Boot`:$nl- $($problems -join "$nl- ")" }
+    Write-Host "  log: $expectedLine"
     return $log
 }
 

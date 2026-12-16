@@ -1,0 +1,23 @@
+[16Dec2026 11:51:48.880] [modloading-worker-0/INFO] [chunkpruner/]: [chunkpruner] loaded on neoforge, band 1.21-1.21.4
+[16Dec2026 11:51:50.811] [main/ERROR] [net.minecraft.server.ServerFunctionLibrary/]: Failed to load function chunkpruner_smoke:owner
+[16Dec2026 11:51:51.371] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting minecraft server version 1.21.1
+[16Dec2026 11:51:51.470] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on 127.0.0.1:25566
+[16Dec2026 11:51:51.544] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[16Dec2026 11:51:51.544] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: The server will make no attempt to authenticate usernames. Beware.
+[16Dec2026 11:51:51.545] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[16Dec2026 11:51:51.545] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: To change this, set "online-mode" to "true" in the server.properties file.
+[16Dec2026 11:51:51.593] [Server thread/INFO] [chunkpruner/]: Chunk Pruner: pruning for the pending schedule before the world loads. The server starts when it is done.
+[16Dec2026 11:51:52.103] [Server thread/INFO] [chunkpruner/]: Chunk Pruner: Removed 2,226 unvisited chunks (12.3 MB) from 1 dimension. Kept 214 chunks: 127 played in, 35 near players or spawn, 3 holding structure starts, 1 with player entities, 48 next to played chunks. Report: /server/smokeworld/chunkpruner/reports/20261216-105151-prune.txt
+[16Dec2026 11:51:53.558] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (2.005s)! For help, type "help"
+[16Dec2026 11:51:53.560] [Server thread/INFO] [net.minecraft.server.rcon.thread.RconThread/]: RCON running on 127.0.0.1:25576
+[16Dec2026 11:51:54.292] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Rcon: Stopping the server]
+[16Dec2026 11:51:54.296] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[16Dec2026 11:51:54.297] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+[16Dec2026 11:51:54.297] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+[16Dec2026 11:51:54.328] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:overworld
+[16Dec2026 11:51:54.362] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:the_nether
+[16Dec2026 11:51:54.364] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[smokeworld]'/minecraft:the_end
+[16Dec2026 11:51:54.369] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (smokeworld): All chunks are saved
+[16Dec2026 11:51:54.369] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[16Dec2026 11:51:54.369] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[16Dec2026 11:51:54.369] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
