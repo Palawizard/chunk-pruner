@@ -92,6 +92,16 @@ function Test-RegionLoaded([int]$Rx, [int]$Rz) {
     return $true
 }
 
+function Save-Batch([object[]]$Group) {
+    # The game answers "Saved the game" even when it could not write a chunk, so the batch is
+    # recorded only once its log shows no failed write.
+    Send-Quiet 'save-all flush' -Pattern 'Saved the game' | Out-Null
+    Send-Quiet 'forceload remove all' -Pattern 'Unmarked' | Out-Null
+    $failure = Get-SaveFailure (Get-ServerOutput $serverDir)
+    if ($failure) { throw "The server failed to save the last batch, run the script again to generate it: $failure" }
+    Add-Content -LiteralPath $doneFile -Value @($Group | ForEach-Object { "$($_[0]) $($_[1])" }) -Encoding ascii
+}
+
 $half = [int][Math]::Floor($Side / 2)
 # A region is skipped only when a finished batch recorded it: a region file can hold its 1024
 # entries while the chunks at its edge are not fully generated yet.
@@ -137,10 +147,7 @@ try {
                 Start-Sleep -Milliseconds 500
             }
         }
-        # The batch is recorded only once its chunks are on disk.
-        Send-Quiet 'save-all flush' -Pattern 'Saved the game' | Out-Null
-        Send-Quiet 'forceload remove all' -Pattern 'Unmarked' | Out-Null
-        Add-Content -LiteralPath $doneFile -Value @($group | ForEach-Object { "$($_[0]) $($_[1])" }) -Encoding ascii
+        Save-Batch $group
         $done += $group.Count
         $elapsed = ((Get-Date) - $started).TotalSeconds
         Write-Host ("{0}/{1} regions done ({2:N0} s)" -f $done, $all.Count, $elapsed)

@@ -83,13 +83,20 @@ function Wait-ServerStopped {
     if ($saveProblem) { throw "The server $saveProblem" }
 }
 
+function Get-SaveFailure {
+    # Returns the first line where the game says that it could not write a part of the world.
+    param([string]$Log)
+    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save (level|player data).*|Could not save data.*|Exception (stopping the server|closing the level).*')
+    if ($failure.Success) { return $failure.Value.Trim() }
+}
+
 function Get-SaveProblem {
     # Returns what the log shows missing or failed in the save of a stopped server, nothing when it
     # is complete. Minecraft 26.3 logs each dimension but no longer "All dimensions are saved".
     param([string]$Log)
     # The whole boot counts: the game does not write a chunk again at the stop when its write failed.
-    $failure = [regex]::Match($Log, 'Failed to (save|store) (entity )?chunk.*|Failed to save (level|player data).*|Could not save data.*|Exception (stopping the server|closing the level).*')
-    if ($failure.Success) { return "failed to save the world: $($failure.Value.Trim())" }
+    $failure = Get-SaveFailure $Log
+    if ($failure) { return "failed to save the world: $failure" }
     $stop = $Log.LastIndexOf('Stopping server')
     if ($stop -lt 0) { return 'did not log that it was stopping.' }
     $end = $Log.Substring($stop)
@@ -104,7 +111,8 @@ function Get-ServerOutput {
     # Everything the server printed since it started. logs/latest.log misses the lines before
     # midnight: the game archives it when the date changes.
     param([string]$ServerDir)
-    return Get-Content -LiteralPath (Join-Path $ServerDir 'server.stdout.log') -Raw
+    # The cast makes an empty text of a file that is still empty.
+    return [string](Get-Content -LiteralPath (Join-Path $ServerDir 'server.stdout.log') -Raw)
 }
 
 function Get-ServerLogText {

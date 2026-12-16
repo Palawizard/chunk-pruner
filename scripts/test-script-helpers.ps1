@@ -381,10 +381,24 @@ try {
     Set-Content -LiteralPath $serverOutput -Encoding ascii -Value '[12:00:00] [Server thread/INFO]: Stopping server'
     Assert-That ((Get-ErrorMessage { Wait-ServerStopped -Process (Start-Exit 0) -ServerDir $dir }) -like '*did not save overworld*') 'Wait-ServerStopped fails without the end of the save'
 
+    # Save-Batch of the benchmark world, with the answers of a server that saved.
+    . ([scriptblock]::Create((Get-FunctionSource 'make-benchmark-world.ps1' 'Save-Batch')))
+    function Send-Quiet([string]$Command, [string]$Pattern) { }
+    $serverDir = $dir
+    $doneFile = Join-Path $dir 'done-regions.txt'
+    Set-Content -LiteralPath $serverOutput -Encoding ascii -Value '[12:00:00] [Server thread/INFO]: Saved the game'
+    Save-Batch @(@(0, -1), @(1, 2))
+    Assert-That (((Get-Content -LiteralPath $doneFile) -join ',') -eq '0 -1,1 2') 'Save-Batch records the regions of a saved batch'
+    Add-Content -LiteralPath $serverOutput -Encoding ascii -Value '[12:00:00] [IO-Worker-1/ERROR]: Failed to store chunk [1, 2]'
+    $message = Get-ErrorMessage { Save-Batch @(, @(3, 4)) }
+    Assert-That (($message -like '*Failed to store chunk*') -and (@(Get-Content -LiteralPath $doneFile).Count -eq 2)) "Save-Batch does not record a batch with a lost chunk ($message)"
+
     $shellExe = (Get-Process -Id $PID).Path
-    $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }
+    $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', "'started'; Start-Sleep -Seconds 120"); RedirectStandardOutput = $serverOutput; PassThru = $true }
     if ($OnWindows) { $sleeperArgs.WindowStyle = 'Hidden' }
     $sleeper = Start-Process @sleeperArgs
+    for ($i = 0; $i -lt 100 -and (Get-ServerOutput $dir) -notmatch 'started'; $i++) { Start-Sleep -Milliseconds 200 }
+    Assert-That (-not $sleeper.HasExited -and (Get-ServerOutput $dir) -match 'started') 'Get-ServerOutput reads the output of a running server'
     Stop-ProcessTree $sleeper
     Assert-That $sleeper.HasExited 'Stop-ProcessTree kills a running process'
     Assert-That ($null -eq (Get-ErrorMessage { Stop-ProcessTree $sleeper })) 'Stop-ProcessTree accepts a process that already ended'
