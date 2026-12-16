@@ -112,6 +112,18 @@ function Invoke-NativeCapture {
     }
 }
 
+function Read-PassedSmokeRuns {
+    # Returns band/loader -> JAR hash for the PASS entries of results.json. Windows PowerShell 5.1
+    # passes a parsed JSON array down the pipeline as one object, so it is stored, then enumerated.
+    param([string]$Path)
+    $passed = @{}
+    $entries = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+    foreach ($entry in $entries) {
+        if ($entry.Status -eq 'PASS' -and $entry.JarHash) { $passed["$($entry.Band)/$($entry.Loader)"] = $entry.JarHash }
+    }
+    return $passed
+}
+
 function Write-ResultLine {
     param([string]$Status, [string]$Text)
     $color = switch ($Status) { 'PASS' { 'Green' } 'FAIL' { 'Red' } default { 'Yellow' } }

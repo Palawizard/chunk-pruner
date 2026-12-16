@@ -19,11 +19,7 @@ $resultsPath = Join-Path $ProjectRoot 'build/prod-smoke/results.json'
 $modVersion = (Get-ModProperties)['mod_version']
 
 $prior = @{}
-if ((Test-Path -LiteralPath $resultsPath) -and -not $Fresh) {
-    foreach ($r in @(Get-Content -LiteralPath $resultsPath -Raw | ConvertFrom-Json)) {
-        if ($r.Status -eq 'PASS' -and $r.JarHash) { $prior["$($r.Band)/$($r.Loader)"] = $r.JarHash }
-    }
-}
+if ((Test-Path -LiteralPath $resultsPath) -and -not $Fresh) { $prior = Read-PassedSmokeRuns $resultsPath }
 
 $results = New-Object System.Collections.Generic.List[object]
 function Add-Result {
