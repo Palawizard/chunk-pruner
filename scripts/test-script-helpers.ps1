@@ -213,6 +213,17 @@ try {
     Test-Boot @{ Started = $false; ExitCode = 1; OutputTail = 'the crash' } @('*never reached*exited with code 1*the crash') 'shows the output of a server that never started'
     Test-Boot @{ Started = $false; Killed = $true; ExitCode = 137 } @('*never reached*still starting at the timeout*') 'fails a server still starting at the timeout'
 
+    $aboutMod = @(
+        '[12:00:00] [Server thread/ERROR]: Chunk Pruner: nothing ran at this startup: the world is open in another program.'
+        '[16Dec2026 12:00:00.000] [Server thread/WARN] [chunkpruner/]: the config file is not valid'
+        '[16Dec2026 12:00:00.000] [main/WARN] [net.minecraft.server.packs.repository.Pack/]: Missing metadata in pack mod:chunkpruner'
+        '[16Dec2026 12:00:00.000] [main/WARN] [net.minecraftforge.resource.ResourcePackLoader/CORE]: Could not find resource pack for mod file chunk-pruner-26.3-forge-0.1.0.jar'
+        "[12:00:00] [main/WARN]: Reference map 'chunkpruner.refmap.json' for chunkpruner.mixins.json could not be read."
+    )
+    foreach ($line in $aboutMod) {
+        Test-Boot @{ Log = "$bootLog$line" } @("*about the mod:*$([System.Management.Automation.WildcardPattern]::Escape($line))") "fails on: $line"
+    }
+
     $shellExe = (Get-Process -Id $PID).Path
     $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }
     if ($OnWindows) { $sleeperArgs.WindowStyle = 'Hidden' }

@@ -27,7 +27,9 @@ function Get-SmokeProblems {
     elseif ($ExitCode -ne 0) { "it exited with code $ExitCode after the stop command." }
     if ($null -eq $ExitCode) { 'its process is still running after being killed: stop it before the next run.' }
     if ($Log -notmatch 'All dimensions are saved') { 'it did not finish saving the world when it stopped.' }
-    # Forge reads the mod's pack.mcmeta for the mod's resources and warns when it is missing or not valid.
-    $packProblem = @($Log -split "`r?`n" | Where-Object { $_ -match '/(WARN|ERROR)\].*mod:chunkpruner' }) | Select-Object -First 1
-    if ($packProblem) { "it warned about the mod's resources: $($packProblem.Trim())" }
+    # The mod's own messages, with its logger name (Forge, NeoForge) or without (Fabric), the loader's
+    # about its resources (pack.mcmeta) or its JAR, and Mixin's about its config or refmap.
+    $aboutMod = '/(WARN|ERROR|FATAL)\].*(\[chunkpruner/|Chunk Pruner:|mod:chunkpruner|chunkpruner\.(mixins|refmap)\.json|chunk-pruner-[0-9.]+-(forge|fabric|neoforge)-)'
+    $warnings = @($Log -split "`r?`n" | Where-Object { $_ -match $aboutMod } | ForEach-Object { $_.Trim() } | Select-Object -Unique)
+    if ($warnings.Count -gt 0) { "it logged warnings or errors about the mod:$([Environment]::NewLine)$($warnings -join [Environment]::NewLine)" }
 }
