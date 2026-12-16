@@ -15,6 +15,30 @@ function Get-ErrorMessage {
     try { $null = & $Script; return $null } catch { return $_.Exception.Message }
 }
 
+function Get-FunctionSource {
+    # The source of one function of a script that cannot be dot-sourced because it runs a test.
+    param([string]$Script, [string]$Name)
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $Script), [ref]$tokens, [ref]$errors)
+    $isFunction = { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $Name }.GetNewClosure()
+    return $ast.Find($isFunction, $true).Extent.Text
+}
+
+function New-FakeJava {
+    # A command that stands in for java: one line on stdout, one on stderr, then this exit code.
+    param([string]$Folder, [int]$ExitCode)
+    if ($OnWindows) {
+        $path = Join-Path $Folder "java-$ExitCode.cmd"
+        Set-Content -LiteralPath $path -Encoding ascii -Value '@echo off', 'echo to stdout', 'echo to stderr 1>&2', "exit /b $ExitCode"
+    } else {
+        $path = Join-Path $Folder "java-$ExitCode"
+        Set-Content -LiteralPath $path -Encoding ascii -Value '#!/bin/sh', 'echo to stdout', 'echo to stderr >&2', "exit $ExitCode"
+        & chmod +x $path
+    }
+    return $path
+}
+
 $dir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $dir | Out-Null
 try {
@@ -59,6 +83,22 @@ try {
         $message = Get-ErrorMessage { & (Join-Path $PSScriptRoot $entryPoint) -OnlyBands 'nope' }
         Assert-That ($message -like "Unknown band 'nope'*") "$entryPoint refuses an unknown band"
     }
+
+    # Windows PowerShell 5.1 turns a redirected stderr line into an error that stops the script.
+    . ([scriptblock]::Create((Get-FunctionSource 'prod-smoke.ps1' 'Install-InstallerServer')))
+    function Get-File { param([string]$Url, [string]$Destination) }
+    $cacheRoot = $dir
+    $serverDir = $dir
+    $BandId = 'b1'
+    $Loader = 'forge'
+    $message = Get-ErrorMessage { Install-InstallerServer -Url 'https://example.invalid/installer.jar' -JavaExe (New-FakeJava $dir 0) }
+    Assert-That ($null -eq $message) "Install-InstallerServer accepts an installer that writes to stderr (error: $message)"
+    $log = Get-Content -LiteralPath (Join-Path $dir 'install.log') -Raw
+    Assert-That (($log -match 'to stdout') -and ($log -match 'to stderr')) 'Install-InstallerServer logs stdout and stderr'
+    $message = Get-ErrorMessage { Install-InstallerServer -Url 'https://example.invalid/installer.jar' -JavaExe (New-FakeJava $dir 3) }
+    Assert-That ($message -like 'installServer failed (exit code 3)*') 'Install-InstallerServer fails on a non-zero exit code'
+    # CI shells end with 'exit $LASTEXITCODE': the 3 above is not the result of these tests.
+    $global:LASTEXITCODE = 0
 } finally {
     Remove-Item -LiteralPath $dir -Recurse -Force
 }
