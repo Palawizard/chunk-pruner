@@ -2,7 +2,7 @@
 # vanilla-server.ps1. They use its variables ($band, $BandId, $Loader, $modProps, $serverDir,
 # $ServerPort, $RconPort, $rconPassword, $TimeoutMinutes, $OnWindows) and run over five boots of
 # the same world:
-#   1. S9: the headless join client, a vanilla client without the mod, joins, travels and is kicked.
+#   1. S9: the headless join client, a vanilla client without the mod, joins, travels and leaves.
 #      S10: with a dry run scheduled and no dry-run report yet, `schedule prune` is refused.
 #   2. The scheduled dry run runs at startup, before the levels load; `schedule prune` is accepted.
 #   3. The scheduled prune runs at startup, with a backup; the world then loads without region
@@ -147,7 +147,7 @@ function Assert-SmokeLog {
 
 function Invoke-SmokeJoin {
     # S9: a client without the mod joins, moves far away (the server generates a second area there)
-    # and leaves when kicked.
+    # and leaves.
     param([string]$JavaExe)
     $settings = Get-FixtureVersion $band.compileTarget
     Install-JoinBotClasses -JavaExe $JavaExe -Destination (Join-Path $serverDir 'join-bot')
@@ -165,8 +165,8 @@ function Invoke-SmokeJoin {
             $answer = Invoke-SmokeRcon -Command 'fill 798 119 798 802 119 802 minecraft:glass'
         } while ($answer -notmatch 'Successfully filled' -and (Get-Date) -lt $deadline)
         if ($answer -notmatch 'Successfully filled') { throw "The fill at the teleport destination answered '$answer' after 40 s." }
-        Invoke-SmokeRcon -Command 'kick S9Bot Smoke done' -Pattern 'Kicked' | Out-Null
-        Assert-JoinBotKicked -Process $bot -WorkDir $serverDir -Name 'S9Bot' -Reason 'Smoke done'
+        Stop-JoinBot -Process $bot -WorkDir $serverDir -Name 'S9Bot'
+        Wait-ServerLog -ServerDir $serverDir -Process $script:serverProcess -Pattern 'S9Bot left the game' -Seconds 60 -Offset $offset
         Write-Host '  S9: a client without the mod joined, moved and left normally'
     } finally {
         Stop-ProcessTree $bot

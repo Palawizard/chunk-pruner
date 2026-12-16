@@ -269,10 +269,9 @@ try {
         $timeline += "back in the strip at x=$endX z=$originZ, 5 s"
     }
 
-    Invoke-Rcon -Port $RconPort -Password $rconPassword -Command "kick $botName Fixture done" | Out-Null
+    Stop-JoinBot -Process $bot -WorkDir $serverDir -Name $botName
     Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern "$botName left the game" -Seconds 60 -Offset $offset
-    Assert-JoinBotKicked -Process $bot -WorkDir $serverDir -Name $botName -Reason 'Fixture done'
-    $timeline += "kicked after $([int]((Get-Date) - $joinedAt).TotalSeconds) s online"
+    $timeline += "left after $([int]((Get-Date) - $joinedAt).TotalSeconds) s online"
     Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'save-all flush' | Out-Null
     Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' | Out-Null
     if (-not $server.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }

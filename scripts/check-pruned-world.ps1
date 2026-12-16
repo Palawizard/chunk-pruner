@@ -18,7 +18,7 @@ param(
 # S2 (and S5 with -Interrupt) on a real server: prunes a copy of the world with the test-only
 # fixture tool, opens the copy on the vanilla dedicated server of the same version, teleports the
 # join client into a pruned area, checks that a fill there succeeds (the area is loaded) and that
-# the client logs its kick with the reason, then that the server loads the world without region
+# the client stays until it is asked to leave, then that the server loads the world without region
 # errors and generates that chunk again.
 
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -94,9 +94,8 @@ try {
     $fill = "fill $($blockX - 2) 119 $($blockZ - 2) $($blockX + 2) 119 $($blockZ + 2) minecraft:glass"
     $answer = Invoke-Rcon -Port $RconPort -Password $rconPassword -Command $fill
     if ($answer -notmatch 'Successfully filled') { throw "$Label`: '$fill' answered '$answer' after the teleport." }
-    Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'kick Explorer Check done' | Out-Null
+    Stop-JoinBot -Process $bot -WorkDir $serverDir -Name 'Explorer'
     Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Explorer left the game' -Seconds 60 -Offset $offset
-    Assert-JoinBotKicked -Process $bot -WorkDir $serverDir -Name 'Explorer' -Reason 'Check done'
     Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'save-all flush' | Out-Null
     Invoke-Rcon -Port $RconPort -Password $rconPassword -Command 'stop' | Out-Null
     if (-not $server.WaitForExit(120000)) { throw 'The server did not stop within 2 minutes.' }

@@ -193,8 +193,11 @@ function Install-JoinBotClasses {
 function Start-JoinBotProcess {
     param([string]$JavaExe, [string]$ClassDir, [string]$WorkDir, [int]$Port, [int]$Protocol, [string]$Name,
         [int]$StaySeconds, [int]$ViewDistance)
+    # Stop-JoinBot creates this file; one left by an earlier run would make the client leave at once.
+    $leaveFile = Get-JoinBotLeaveFile $WorkDir $Name
+    if (Test-Path -LiteralPath $leaveFile) { Remove-Item -LiteralPath $leaveFile }
     $botArgs = @('-cp', $ClassDir, 'JoinBot', '--port', "$Port", '--protocol', "$Protocol", '--name', $Name,
-        '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120', '--view-distance', "$ViewDistance")
+        '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120', '--view-distance', "$ViewDistance", '--leave-file', (Split-Path -Leaf $leaveFile))
     $startArgs = @{
         FilePath               = $JavaExe
         ArgumentList           = $botArgs
@@ -207,16 +210,24 @@ function Start-JoinBotProcess {
     return Start-Process @startArgs
 }
 
-function Assert-JoinBotKicked {
-    # After an RCON kick the client must log the server's disconnect with its reason, even when a
-    # write failed on the closed connection first.
-    param([System.Diagnostics.Process]$Process, [string]$WorkDir, [string]$Name, [string]$Reason)
-    if (-not $Process.WaitForExit(30000)) { throw "The join bot $Name did not exit within 30 s of its kick." }
+function Get-JoinBotLeaveFile {
+    param([string]$WorkDir, [string]$Name)
+    return Join-Path $WorkDir "bot-$Name.leave"
+}
+
+function Stop-JoinBot {
+    # Asks the client to leave by itself, as a player does. A kick is not used to end the join: when
+    # the server closes a connection that still has unread packets of the client, Windows can drop
+    # the disconnect packet before the client reads it.
+    param([System.Diagnostics.Process]$Process, [string]$WorkDir, [string]$Name)
+    if ($Process.HasExited) { throw "The join client $Name did not stay until it was asked to leave: $(Get-JoinBotLog $WorkDir $Name)" }
+    New-Item -ItemType File -Path (Get-JoinBotLeaveFile $WorkDir $Name) -Force | Out-Null
+    if (-not $Process.WaitForExit(30000)) { throw "The join client $Name did not leave within 30 s." }
     # The overload without a timeout also waits for the redirected output to be written.
     $Process.WaitForExit()
     $text = Get-JoinBotLog $WorkDir $Name
-    if ($text -notmatch "disconnected by the server, joined true, reason: .*$([regex]::Escape($Reason))") {
-        throw "The join bot $Name did not report its kick with the reason '$Reason': $text"
+    if ($text -notmatch 'joined the world' -or $text -notmatch 'left after staying') {
+        throw "The join client $Name did not join, or did not leave by itself: $text"
     }
 }
 

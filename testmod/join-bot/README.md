@@ -27,7 +27,7 @@ The serverbound play ids kept from the original client (teleport accept, client 
 
 ## Checks
 
-The scripts check the client on every run. A `fill` must answer "Successfully filled" (the server only fills loaded chunks) around the player after each of the four 15 s stops of the explored strip in `scripts/make-fixture-world.ps1`, and after the teleport into the pruned area in `scripts/check-pruned-world.ps1`; the `keep` plan also requires it for its `fill` in the village street, three chunks from the player. The teleports of the flown-over area and the last stop back in the strip are not checked this way. After the final RCON `kick`, in both scripts and on every plan, the client must log "disconnected by the server" with the kick reason.
+The scripts check the client on every run. A `fill` must answer "Successfully filled" (the server only fills loaded chunks) around the player after each of the four 15 s stops of the explored strip in `scripts/make-fixture-world.ps1`, and after the teleport into the pruned area in `scripts/check-pruned-world.ps1`; the `keep` plan also requires it for its `fill` in the village street, three chunks from the player. The teleports of the flown-over area and the last stop back in the strip are not checked this way. At the end, in both scripts and on every plan, the script creates the client's leave file, and the client must log that it joined and left after its stay. The scripts do not end the join with an RCON `kick`: when the server closes a connection that still has unread packets of the client, Windows can drop the disconnect packet before the client reads it.
 
 Checked once on 2026-11-26 on the vanilla 26.3 dedicated server started with `-DMC_DEBUG_ENABLED=true -DMC_DEBUG_DEV_COMMANDS=true`: `tp Explorer 400 120 0`, a `fill` there ("Successfully filled 25 block(s)"), `debugconfig config Explorer`, 5 s in the configuration phase, `debugconfig unconfig <uuid>`, then `tp Explorer -400 120 0` and a `fill` there ("Successfully filled 25 block(s)"), and the kick reason logged by the client. The client before these fixes was disconnected as soon as it reported a position in the configuration phase ("Received unknown packet id 31", the id of `move_player_pos_rot`).
 
@@ -40,5 +40,7 @@ Run it with the JDK of the server's Minecraft version (17, 21 or 25):
 ```text
 java JoinBot.java --port 25600 --protocol 763 --name Explorer --stay-seconds 3600 --view-distance 5
 ```
+
+With `--leave-file <path>` it also leaves as soon as that file exists, before the end of `--stay-seconds`.
 
 It prints `[join-bot]` lines and exits with 0 when it joined and stayed, 3 when the server disconnected it (the reason is printed), 4 on a network error or timeout, and 2 on a usage error. The server needs `online-mode=false`, and `white-list=false` on 26.3, whose server enables the whitelist by default.

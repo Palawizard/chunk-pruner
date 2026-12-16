@@ -282,6 +282,14 @@ try {
     Assert-That ($botLog -match 'network error: .*truncated packet of 4 bytes in phase PLAY') "JoinBot reports a truncated packet ($botLog)"
     $botLog = Invoke-JoinBot -ServerBytes $truncatedDisconnect
     Assert-That ($botLog -match 'network error: .*truncated packet of 5 bytes in phase LOGIN') "JoinBot reports a truncated text ($botLog)"
+
+    $playLogin = [byte[]](1, 40)
+    $leave = { param($Process) Start-Sleep -Seconds 2; $script:stayed = -not $Process.HasExited; Stop-JoinBot -Process $Process -WorkDir $dir -Name 'TestBot' }
+    New-Item -ItemType File -Path (Get-JoinBotLeaveFile $dir 'TestBot') | Out-Null
+    $botLog = Invoke-JoinBot -ServerBytes ($loginSuccess + $playLogin) -WhileRunning $leave
+    Assert-That ($script:stayed -and ($botLog -match 'left after staying')) 'JoinBot stays until Stop-JoinBot, whatever leave file an earlier run left'
+    $message = Get-ErrorMessage { Invoke-JoinBot -ServerBytes $loginSuccess -WhileRunning { param($Process) Stop-ProcessTree $Process; Stop-JoinBot -Process $Process -WorkDir $dir -Name 'TestBot' } }
+    Assert-That ($message -like '*did not stay until it was asked to leave*') 'Stop-JoinBot refuses a client that ended before it was asked to leave'
     # CI shells end with 'exit $LASTEXITCODE': the 3 above is not the result of these tests.
     $global:LASTEXITCODE = 0
 } finally {

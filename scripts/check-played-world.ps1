@@ -188,8 +188,8 @@ try {
     if ($problems.Count -gt 0) { throw "The real client: $($problems -join '; ')" }
     Close-RealClient -Client $client | Out-Null
     $client = $null
-    Send-Rcon -Command 'kick Builder Played world done' -Pattern 'Kicked' | Out-Null
-    Assert-JoinBotKicked -Process $bot -WorkDir $serverDir -Name 'Builder' -Reason 'Played world done'
+    Stop-JoinBot -Process $bot -WorkDir $serverDir -Name 'Builder'
+    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Builder left the game' -Seconds 60 -Offset $botOffset
     Stop-Server -Process $server
 } finally {
     if ($client) { Stop-RealClientProcess -Client $client }
