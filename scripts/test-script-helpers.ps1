@@ -265,7 +265,7 @@ try {
     Assert-That (($result.Error -eq "RCON 'ping' answered 'pong', expected /Teleported/.") -and ($result.Commands -eq 1)) 'Invoke-Rcon refuses an answer that does not match the pattern'
     # An answer that is thrown away must at least be checked.
     $unchecked = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File | Where-Object { $_.Name -ne 'test-script-helpers.ps1' } |
-            Select-String -Pattern '(Invoke-Rcon|Invoke-RconExpect|Invoke-SmokeRcon|Send-Rcon) .*\| Out-Null' |
+            Select-String -Pattern '(Invoke-Rcon|Invoke-RconExpect|Invoke-SmokeRcon|Send-Rcon|Send-Quiet) .*\| Out-Null' |
             Where-Object { $_.Line -notmatch ' -Pattern ' } | ForEach-Object { "$($_.Filename):$($_.LineNumber)" })
     Assert-That ($unchecked.Count -eq 0) "every RCON answer thrown away is checked first ($($unchecked -join ', '))"
     $result = Invoke-FakeRcon -Mode 'drop-first'
