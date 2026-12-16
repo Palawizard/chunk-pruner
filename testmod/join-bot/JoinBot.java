@@ -279,7 +279,14 @@ public final class JoinBot {
                 }
                 socket.setSoTimeout(30_000);
                 byte[] packet = readPacket(first);
-                Integer result = handle(new DataInputStream(new ByteArrayInputStream(packet)));
+                Integer result;
+                try {
+                    result = handle(new DataInputStream(new ByteArrayInputStream(packet)));
+                } catch (EOFException e) {
+                    // The whole packet is in memory: reading past its end is a decoding error of this
+                    // client, not the server closing the connection.
+                    throw new IOException("truncated packet of " + packet.length + " bytes in phase " + phase, e);
+                }
                 if (result != null) {
                     return result;
                 }
@@ -632,7 +639,15 @@ public final class JoinBot {
     }
 
     private static long skip(DataInputStream input, long bytes) throws IOException {
-        input.readNBytes((int) bytes);
+        readExactly(input, (int) bytes);
+        return bytes;
+    }
+
+    private static byte[] readExactly(DataInputStream input, int length) throws IOException {
+        byte[] bytes = input.readNBytes(length);
+        if (bytes.length < length) {
+            throw new EOFException();
+        }
         return bytes;
     }
 
@@ -641,7 +656,7 @@ public final class JoinBot {
         if (length < 0 || length > MAX_PACKET) {
             throw new IOException("bad string length " + length);
         }
-        return new String(input.readNBytes(length), StandardCharsets.UTF_8);
+        return new String(readExactly(input, length), StandardCharsets.UTF_8);
     }
 
     private static int readVarInt(InputStream input) throws IOException {

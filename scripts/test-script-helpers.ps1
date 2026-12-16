@@ -113,6 +113,44 @@ function Invoke-FakeRcon {
     return $result
 }
 
+# A fake 1.20.1 server for the join client, in a background runspace: it sends these bytes to the
+# first connection and keeps it open until the client closes it.
+$fakeGameServer = {
+    param($Listener, [byte[]]$Bytes)
+    try {
+        $client = $Listener.AcceptTcpClient()
+        $stream = $client.GetStream()
+        $stream.Write($Bytes, 0, $Bytes.Length)
+        $buffer = New-Object byte[] 4096
+        while ($stream.Read($buffer, 0, $buffer.Length) -gt 0) { }
+        $client.Close()
+    } catch { return }
+}
+
+function Invoke-JoinBot {
+    # Runs the join client against the fake server and returns its log once it ended.
+    param([byte[]]$ServerBytes, [scriptblock]$WhileRunning)
+    $listener = New-Object System.Net.Sockets.TcpListener -ArgumentList ([System.Net.IPAddress]::Loopback), 0
+    $listener.Start()
+    $shell = [powershell]::Create()
+    [void]$shell.AddScript($fakeGameServer).AddArgument($listener).AddArgument($ServerBytes)
+    $handle = $shell.BeginInvoke()
+    $bot = Start-JoinBotProcess -JavaExe $botJava -ClassDir $botClasses -WorkDir $dir -Port $listener.LocalEndpoint.Port `
+        -Protocol 763 -Name 'TestBot' -StaySeconds 60 -ViewDistance 4
+    try {
+        if ($WhileRunning) { & $WhileRunning $bot }
+        if (-not $bot.WaitForExit(30000)) { throw "The join client did not end: $(Get-JoinBotLog $dir 'TestBot')" }
+        # The overload without a timeout also waits for the redirected output to be written.
+        $bot.WaitForExit()
+    } finally {
+        Stop-ProcessTree $bot
+        $listener.Stop()
+        [void]$shell.EndInvoke($handle)
+        $shell.Dispose()
+    }
+    return Get-JoinBotLog $dir 'TestBot'
+}
+
 $dir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $dir | Out-Null
 try {
@@ -231,6 +269,19 @@ try {
     Stop-ProcessTree $sleeper
     Assert-That $sleeper.HasExited 'Stop-ProcessTree kills a running process'
     Assert-That ($null -eq (Get-ErrorMessage { Stop-ProcessTree $sleeper })) 'Stop-ProcessTree accepts a process that already ended'
+
+    # Packets of protocol 763 (1.20.1): length, id, then the fields. Both truncated ones are shorter
+    # than their fields: a keep-alive holds 8 bytes, and this text announces 50.
+    $botJava = Get-JavaExe -Version 17
+    $botClasses = Join-Path $dir 'join-bot'
+    Install-JoinBotClasses -JavaExe $botJava -Destination $botClasses
+    $loginSuccess = [byte[]](1, 2)
+    $truncatedKeepAlive = [byte[]](4, 35, 0, 0, 0)
+    $truncatedDisconnect = [byte[]](5, 0, 50, 34, 111, 107)
+    $botLog = Invoke-JoinBot -ServerBytes ($loginSuccess + $truncatedKeepAlive)
+    Assert-That ($botLog -match 'network error: .*truncated packet of 4 bytes in phase PLAY') "JoinBot reports a truncated packet ($botLog)"
+    $botLog = Invoke-JoinBot -ServerBytes $truncatedDisconnect
+    Assert-That ($botLog -match 'network error: .*truncated packet of 5 bytes in phase LOGIN') "JoinBot reports a truncated text ($botLog)"
     # CI shells end with 'exit $LASTEXITCODE': the 3 above is not the result of these tests.
     $global:LASTEXITCODE = 0
 } finally {
