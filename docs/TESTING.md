@@ -78,7 +78,7 @@ The smoke test only starts dedicated servers. E1 on the integrated server of sin
 
 On boots 1 to 4 the server must also save its world and exit with code 0 within 60 s of the RCON `stop`. Otherwise the smoke test kills it and fails, and its report lists every problem of the boot.
 
-On the same boots the smoke test also fails when the server log has a warning or an error about the mod: one the mod logs itself, one of the loader about its JAR or its resources, or one of Mixin about its config or refmap. Forge, for example, builds a resource pack from each mod file and warns when its `pack.mcmeta` is missing or not valid, which the Forge bands logged until they got one.
+On the same boots the smoke test also fails when the server log has a warning or an error about the mod: one the mod logs itself, one of the loader about its JAR or its resources, one of Mixin about its config or refmap, or a stack trace with one of the mod's frames. Forge, for example, builds a resource pack from each mod file and warns when its `pack.mcmeta` is missing or not valid, which the Forge bands logged until they got one.
 
 ## Played world with the real client
 
