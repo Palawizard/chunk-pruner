@@ -56,6 +56,7 @@ public final class JoinBot {
             boolean helloHasOptionalUuid,
             boolean particleStatusInClientInfo,
             boolean teleportIdFirst,
+            boolean positionInTeleportAccept,
             Map<String, Integer> ids) {
         int id(String packet) {
             return ids.getOrDefault(packet, -1);
@@ -68,6 +69,7 @@ public final class JoinBot {
             763,
             false,
             true,
+            false,
             false,
             false,
             Map.ofEntries(
@@ -87,11 +89,13 @@ public final class JoinBot {
                     Map.entry("playMovePlayerPosRotOut", 21),
                     Map.entry("playPongOut", 32)));
 
-    // 1.21.1 (protocol 767) and 26.3 (protocol 777): ids from the server's generated packets.json report.
+    // 1.21.1 (protocol 767), 26.2 (protocol 776) and 26.3 (protocol 777): ids from the server's generated
+    // packets.json report.
     private static final Profile MC_1_21_1 = new Profile(
             "1.21.1",
             767,
             true,
+            false,
             false,
             false,
             false,
@@ -131,11 +135,60 @@ public final class JoinBot {
                     Map.entry("playMovePlayerPosRotOut", 27),
                     Map.entry("playPongOut", 39)));
 
+    private static final Profile MC_26_2 = new Profile(
+            "26.2",
+            776,
+            true,
+            false,
+            true,
+            true,
+            false,
+            Map.ofEntries(
+                    Map.entry("loginDisconnect", 0),
+                    Map.entry("loginSuccess", 2),
+                    Map.entry("loginCompression", 3),
+                    Map.entry("loginCustomQuery", 4),
+                    Map.entry("loginCookieRequest", 5),
+                    Map.entry("loginAcknowledged", 3),
+                    Map.entry("loginCustomQueryAnswer", 2),
+                    Map.entry("loginCookieResponse", 4),
+                    Map.entry("cfgCookieRequest", 0),
+                    Map.entry("cfgDisconnect", 2),
+                    Map.entry("cfgFinish", 3),
+                    Map.entry("cfgKeepAlive", 4),
+                    Map.entry("cfgPing", 5),
+                    Map.entry("cfgSelectKnownPacks", 14),
+                    Map.entry("cfgCodeOfConduct", 19),
+                    Map.entry("cfgClientInformationOut", 0),
+                    Map.entry("cfgCookieResponseOut", 1),
+                    Map.entry("cfgFinishOut", 3),
+                    Map.entry("cfgKeepAliveOut", 4),
+                    Map.entry("cfgPongOut", 5),
+                    Map.entry("cfgSelectKnownPacksOut", 7),
+                    Map.entry("cfgAcceptCodeOfConductOut", 9),
+                    Map.entry("playChunkBatchFinished", 11),
+                    Map.entry("playDisconnect", 32),
+                    Map.entry("playKeepAlive", 44),
+                    Map.entry("playLogin", 49),
+                    Map.entry("playPing", 61),
+                    Map.entry("playPlayerPosition", 72),
+                    Map.entry("playStartConfiguration", 118),
+                    Map.entry("playAcceptTeleportationOut", 0),
+                    Map.entry("playChunkBatchReceivedOut", 11),
+                    Map.entry("playClientInformationOut", 14),
+                    Map.entry("playClientTickEndOut", 13),
+                    Map.entry("playConfigurationAcknowledgedOut", 16),
+                    Map.entry("playKeepAliveOut", 28),
+                    Map.entry("playMovePlayerPosRotOut", 31),
+                    Map.entry("playPlayerLoadedOut", 44),
+                    Map.entry("playPongOut", 45)));
+
     private static final Profile MC_26_3 = new Profile(
             "26.3",
             777,
             true,
             false,
+            true,
             true,
             true,
             Map.ofEntries(
@@ -178,7 +231,7 @@ public final class JoinBot {
                     Map.entry("playPlayerLoadedOut", 44),
                     Map.entry("playPongOut", 45)));
 
-    private static final List<Profile> PROFILES = List.of(MC_1_20_1, MC_1_21_1, MC_26_3);
+    private static final List<Profile> PROFILES = List.of(MC_1_20_1, MC_1_21_1, MC_26_2, MC_26_3);
 
     private final Profile profile;
     private final String host;
@@ -227,7 +280,7 @@ public final class JoinBot {
         Map<String, String> options = new LinkedHashMap<>();
         for (int i = 0; i < args.length; i++) {
             if (!args[i].startsWith("--") || i + 1 >= args.length) {
-                System.err.println("Usage: java JoinBot.java --port <port> --protocol <763|767|777> --name <name>"
+                System.err.println("Usage: java JoinBot.java --port <port> --protocol <763|767|776|777> --name <name>"
                         + " [--host 127.0.0.1] [--stay-seconds 5] [--timeout-seconds 120] [--view-distance 8]"
                         + " [--leave-file <path>]");
                 System.exit(EXIT_USAGE);
@@ -241,7 +294,7 @@ public final class JoinBot {
             }
         }
         if (profile == null || !options.containsKey("port") || !options.containsKey("name")) {
-            System.err.println("--port, --name and a known --protocol (763, 767 or 777) are required.");
+            System.err.println("--port, --name and a known --protocol (763, 767, 776 or 777) are required.");
             System.exit(EXIT_USAGE);
         }
         String leaveFile = options.get("leave-file");
@@ -463,7 +516,7 @@ public final class JoinBot {
         yRot = (relatives & 8) != 0 ? yRot + nyRot : nyRot;
         xRot = (relatives & 16) != 0 ? xRot + nxRot : nxRot;
         Buf accept = new Buf(profile.id("playAcceptTeleportationOut")).varInt(teleportId);
-        if (profile.teleportIdFirst()) {
+        if (profile.positionInTeleportAccept()) {
             accept.f64(x).f64(y).f64(z).f32(yRot).f32(xRot);
         }
         sendInPlay(accept);
@@ -501,7 +554,7 @@ public final class JoinBot {
      * when it stands still.
      */
     private void sendPosition() {
-        // The last byte is 0, not on ground: a boolean on 1.20.1 and 1.21.1, a flag byte on 26.3.
+        // The last byte is 0, not on ground: a boolean on 1.20.1 and 1.21.1, a flag byte on 26.2 and 26.3.
         sendInPlay(new Buf(profile.id("playMovePlayerPosRotOut"))
                 .f64(x)
                 .f64(y)
@@ -509,7 +562,7 @@ public final class JoinBot {
                 .f32(yRot)
                 .f32(xRot)
                 .u8(0));
-        // On 26.3 the server accepts one position per client tick, and a client tick ends with this
+        // On 26.2 and 26.3 the server accepts one position per client tick, and a client tick ends with this
         // packet. 1.20.1 and 1.21.1 have no such packet.
         if (profile.id("playClientTickEndOut") >= 0) {
             sendInPlay(new Buf(profile.id("playClientTickEndOut")));
