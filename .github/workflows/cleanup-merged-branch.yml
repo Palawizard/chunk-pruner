@@ -1,4 +1,4 @@
-name: Delete merged branch
+name: Clean up after a pull request
 
 on:
   pull_request:
@@ -33,3 +33,20 @@ jobs:
             echo "$output"
             exit 1
           fi
+
+  # Only this pull request can read the entries its runs saved. Left there, they would push those
+  # of dev and main out of the 10 GB the repository has.
+  delete-caches:
+    name: Delete the caches of the pull request
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete every cache of the merge ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh cache delete --all --succeed-on-no-caches --ref "refs/pull/$PR_NUMBER/merge"
