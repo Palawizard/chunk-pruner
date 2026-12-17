@@ -25,11 +25,14 @@ The starting point is the band layout of Pala's Item Clear. It will change where
 | 1.21.5 to 1.21.8 | 1.21.8 | 21 | split: 1.21.5 (55.x) and 1.21.6 to 1.21.8 (58.x, EventBus 7) | yes | 21.8.x |
 | 1.21.9 to 1.21.10 | 1.21.10 | 21 | 60.x | yes | 21.10.x |
 | 1.21.11 | 1.21.11 | 21 | 61.x | yes | 21.11.x |
-| 26.1 to 26.2 | 26.2 | 25 | 65.x | yes | 26.2.0.x |
+| 26.1 to 26.1.2 | 26.1.2 | 25 | one major version per patch: 26.1 (62.x), 26.1.1 (63.x) and 26.1.2 (64.x) | yes | 26.1.2.x (beta builds only for 26.1 and 26.1.1) |
+| 26.2 | 26.2 | 25 | 65.x | yes | 26.2.0.x |
 | 26.3 | 26.3 | 25 | 66.x | yes | 26.3.0.x |
-| 26.4 | 26.4 | 25 | not released | snapshots only | not released |
+| 26.4 | 26.4 | 25 | 67.x (no recommended build) | yes | beta builds only |
 
-Loader versions were checked on 2026-10-31 against the Fabric meta API, the Forge Maven and the NeoForge Maven. On 2026-11-12, 26.4 was still in snapshots, and its release date had not been announced. Re-check every row before each release.
+Loader versions were checked on 2026-10-31 against the Fabric meta API, the Forge Maven and the NeoForge Maven, and the 26.x rows again on 2026-12-17. Minecraft 26.4 is released, but its band waits for a stable NeoForge build. Re-check every row before each release.
+
+The 26.1 patches are a band of their own because the code of 26.2 does not compile on them: `setScreen` is still a method of `Minecraft` there (checked on 2026-12-17).
 
 ## Priority
 
@@ -63,4 +66,4 @@ This is a map of where code usually breaks between versions. It is not a guarant
 | 1.21.5 | NBT getters return `Optional` or take defaults. Forge 55 predates EventBus 7. |
 | 1.21.6 | Entity persistence uses `ValueInput` and `ValueOutput`. Forge moves to EventBus 7. |
 | 26.1 | Unobfuscated game, Java 25. |
-| 26.2 | More renames, for example the in-game HUD class. Expect renames in every drop. |
+| 26.2 | `Minecraft.setScreen` moves to `Minecraft.gui`. More renames, for example the in-game HUD class. Expect renames in every drop. |
