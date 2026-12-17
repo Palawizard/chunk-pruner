@@ -55,7 +55,7 @@ class NbtFieldReaderTest {
                 Set.of("Data.DataVersion", "Data.Version.Name", "Data.SpawnX", "Data.spawn.pos", "Data.Missing"));
         assertEquals(((Integer) dataTag.get("DataVersion")).longValue(), found.get("Data.DataVersion"));
         assertEquals(world, found.get("Data.Version.Name"));
-        if (dataTag.containsKey("spawn")) {
+        if (world.startsWith("26.")) {
             assertArrayEquals(
                     (int[]) ((Map<?, ?>) dataTag.get("spawn")).get("pos"), (int[]) found.get("Data.spawn.pos"));
             assertTrue(!found.containsKey("Data.SpawnX"));
