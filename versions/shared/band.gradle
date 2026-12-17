@@ -6,6 +6,7 @@ rootProject.file('../../gradle.properties').withInputStream { rootProps.load(it)
 rootProps.each { key, value -> project.ext.set(key, value) }
 
 def javaRelease = project.java_release.toInteger()
+def commonVersion = project.findProperty('common_version') ?: project.minecraft_version
 
 version = project.mod_version
 group = project.mod_group
@@ -21,13 +22,14 @@ java {
 }
 
 // Code shared by the bands: every band (shared/java) and every loader of this Minecraft version
-// (common-<minecraft>/java). It is formatted by versions/build.gradle (core/gradlew -p versions
+// (common-<minecraft>/java). A band whose code is the same as another version's names that version
+// in common_version. It is formatted by versions/build.gradle (core/gradlew -p versions
 // spotlessCheck).
 sourceSets {
     main {
         java.srcDir rootProject.file('../../core/src/main/java')
         java.srcDir rootProject.file('../shared/java')
-        java.srcDir rootProject.file("../common-${project.minecraft_version}/java")
+        java.srcDir rootProject.file("../common-${commonVersion}/java")
         resources.srcDir rootProject.file('../shared/resources')
     }
 }
