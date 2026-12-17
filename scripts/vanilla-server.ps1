@@ -6,6 +6,7 @@
 $fixtureVersions = @{
     '1.20.1' = @{ Java = 17; Protocol = 763 }
     '1.21.1' = @{ Java = 21; Protocol = 767 }
+    '26.2' = @{ Java = 25; Protocol = 776 }
     '26.3' = @{ Java = 25; Protocol = 777 }
 }
 
@@ -92,7 +93,7 @@ function Get-SaveFailure {
 
 function Get-SaveProblem {
     # Returns what the log shows missing or failed in the save of a stopped server, nothing when it
-    # is complete. Minecraft 26.3 logs each dimension but no longer "All dimensions are saved".
+    # is complete. From 26.3, the game logs each dimension but no longer "All dimensions are saved".
     param([string]$Log)
     # The whole boot counts: the game does not write a chunk again at the stop when its write failed.
     $failure = Get-SaveFailure $Log
@@ -102,7 +103,7 @@ function Get-SaveProblem {
     $end = $Log.Substring($stop)
     $missing = @('overworld', 'the_nether', 'the_end' | Where-Object { $end -notmatch "Saving chunks for level '.*'/minecraft:$_" })
     if ($missing.Count -gt 0) { return "did not save $($missing -join ', ') when it stopped." }
-    if ($Log -notmatch 'Starting minecraft server version 26\.' -and $end -notmatch 'All dimensions are saved') {
+    if ($Log -notmatch 'Starting minecraft server version 26\.(?![12]\b)' -and $end -notmatch 'All dimensions are saved') {
         return 'did not finish saving the world when it stopped.'
     }
 }
