@@ -131,3 +131,5 @@ Windows PowerShell 5.1 started from a PowerShell 7 session inherits its `PSModul
 ## CI time
 
 The `Fixture worlds` job runs once per version, in parallel with the band jobs, on `ubuntu-latest`. Measured on 2026-11-16 (run 43852032461): 7 min 24 s for 1.20.1 (normal-terrain world 2 min 21 s, S1, S2 and S6 on both worlds 3 min 9 s, the two server checks 1 min 39 s), 6 min 44 s for 1.21.1 and 5 min 35 s for 26.3. The band jobs take 1 min 30 s to 4 min 20 s, so a pull request now waits about 7 min 45 s for its checks, about 3 min more than before the job existed.
+
+The core and each band keep their own Gradle cache entry (`actions/cache` in `ci.yml`), and the Gradle distribution has one per version. The key of a band covers its own Gradle files, so a new mod version does not empty it. With its entry, a band builds without downloading anything. The entries of a pull request are deleted when it closes; those of `dev` and `main` share the 10 GB GitHub gives the repository.

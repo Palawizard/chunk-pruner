@@ -96,7 +96,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
-          cache-provider: basic
+          cache-provider: external
+
+      # The basic cache of setup-gradle has one key for every job: the first job to finish saves its
+      # own files and the others download theirs again. The core and each band have their own entry.
+      # The Gradle distribution has one too, because most of them use the same.
+      - name: Cache the Gradle distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ hashFiles('core/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Cache the Gradle files of the core
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ runner.os }}-core-${{ hashFiles('core/*.gradle', 'versions/*.gradle', 'testmod/*.gradle', 'core/gradle/wrapper/gradle-wrapper.properties') }}
 
       # Gradle runs on the core's gradleJava from versions/version-matrix.json.
       - name: Build, check formatting and run tests
@@ -150,7 +165,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
-          cache-provider: basic
+          cache-provider: external
+
+      - name: Cache the Gradle distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ hashFiles('core/gradle/wrapper/gradle-wrapper.properties') }}
+
+      # Saved by the core job, which resolves everything this one needs.
+      - name: Restore the Gradle files of the core
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ runner.os }}-core-${{ hashFiles('core/*.gradle', 'versions/*.gradle', 'testmod/*.gradle', 'core/gradle/wrapper/gradle-wrapper.properties') }}
 
       # Never committed: a normal-terrain world made with the join client on the vanilla server.
       - name: Make a normal-terrain world
@@ -270,7 +298,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
-          cache-provider: basic
+          cache-provider: external
+
+      - name: Cache the Gradle distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ hashFiles(format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path)) }}
+
+      # The key covers the files that choose what the band downloads, so a new mod version or a
+      # change in versions/shared keeps the entry. A band without one starts from the core's, which
+      # holds the formatter and its dependencies.
+      - name: Cache the Gradle files of the band
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ matrix.artifact }}-${{ hashFiles(format('{0}/*.gradle', matrix.path), format('{0}/gradle.properties', matrix.path), format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path)) }}
+          restore-keys: gradle-${{ runner.os }}-core-
 
       - name: Build
         working-directory: ${{ matrix.path }}
