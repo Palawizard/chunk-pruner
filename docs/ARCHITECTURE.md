@@ -28,7 +28,9 @@ The engine is plain Java, so it behaves the same on every band, can be tested ag
 
 ## Anvil format (in the core)
 
-This section and the two after it were checked for 26.2 on 2026-12-17, by comparing its decompiled sources with those of 26.3 and on the files its vanilla server wrote for the fixture worlds. Checked on 2026-11-16 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (`RegionFile`, `RegionFileVersion`), and on the files the vanilla servers of those versions wrote for the fixture worlds:
+This section and the two after it were checked for 26.2 on 2026-12-17, by comparing its decompiled sources with those of 26.3 and on the files its vanilla server wrote for the fixture worlds.
+
+For 1.20.1, 1.21.1 and 26.3, this section was checked on 2026-11-16 in the decompiled sources (`RegionFile`, `RegionFileVersion`) and on the files their vanilla servers wrote for the fixture worlds:
 
 - A region file starts with 1024 location entries (a 3-byte sector offset and a 1-byte sector count) and 1024 timestamps, followed by 4 KiB sectors. The game writes empty (0-byte) files too, mostly in `entities/` and `poi/`; they hold no chunk. The game ignores an entry whose offset points into the header, whose count is 0, or whose first sector starts past the end of the file.
 - A chunk payload is a 4-byte big-endian length (the data plus the type byte), a 1-byte compression type, then the data. The root of the data is a named compound (type 10, empty name), as written by `NbtIo.writeUnnamedTag`.
