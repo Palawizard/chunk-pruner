@@ -8,7 +8,7 @@ import net.minecraft.server.permissions.PermissionCheck;
 final class Game {
     private Game() {}
 
-    /** 26.3 checks permissions through permission sets; the levels map to the game's own checks. */
+    /** 26.2 and 26.3 check permissions through permission sets; the levels map to the game's own checks. */
     static boolean allowed(CommandSourceStack source, int level) {
         PermissionCheck check = switch (Math.max(0, Math.min(4, level))) {
             case 0 -> Commands.LEVEL_ALL;
