@@ -45,7 +45,7 @@ class NbtFieldReaderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
     void readsTheRequestedLevelDatFieldsOnly(String world) throws Exception {
         byte[] data = levelDat(world);
         Map<String, Object> tree = ReferenceNbt.readRoot(data);
@@ -55,7 +55,7 @@ class NbtFieldReaderTest {
                 Set.of("Data.DataVersion", "Data.Version.Name", "Data.SpawnX", "Data.spawn.pos", "Data.Missing"));
         assertEquals(((Integer) dataTag.get("DataVersion")).longValue(), found.get("Data.DataVersion"));
         assertEquals(world, found.get("Data.Version.Name"));
-        if (world.equals("26.3")) {
+        if (dataTag.containsKey("spawn")) {
             assertArrayEquals(
                     (int[]) ((Map<?, ?>) dataTag.get("spawn")).get("pos"), (int[]) found.get("Data.spawn.pos"));
             assertTrue(!found.containsKey("Data.SpawnX"));
