@@ -179,6 +179,7 @@ jobs:
         with:
           path: ~/.gradle/caches
           key: gradle-${{ runner.os }}-core-${{ hashFiles('core/*.gradle', 'versions/*.gradle', 'testmod/*.gradle', 'core/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-core-
 
       # Never committed: a normal-terrain world made with the join client on the vanilla server.
       - name: Make a normal-terrain world
@@ -306,15 +307,13 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-wrapper-${{ runner.os }}-${{ hashFiles(format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path)) }}
 
-      # The key covers the files that choose what the band downloads, so a new mod version or a
-      # change in versions/shared keeps the entry. A band without one starts from the core's, which
-      # holds the formatter and its dependencies.
+      # The key covers the files that choose what the band downloads, so a new mod version keeps the
+      # entry.
       - name: Cache the Gradle files of the band
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches
-          key: gradle-${{ runner.os }}-${{ matrix.artifact }}-${{ hashFiles(format('{0}/*.gradle', matrix.path), format('{0}/gradle.properties', matrix.path), format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path)) }}
-          restore-keys: gradle-${{ runner.os }}-core-
+          key: gradle-${{ runner.os }}-${{ matrix.artifact }}-${{ hashFiles(format('{0}/*.gradle', matrix.path), format('{0}/gradle.properties', matrix.path), format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path), 'versions/shared/band.gradle') }}
 
       - name: Build
         working-directory: ${{ matrix.path }}
