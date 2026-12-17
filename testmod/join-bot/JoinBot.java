@@ -562,8 +562,8 @@ public final class JoinBot {
                 .f32(yRot)
                 .f32(xRot)
                 .u8(0));
-        // On 26.2 and 26.3 the server accepts one position per client tick, and a client tick ends with this
-        // packet. 1.20.1 and 1.21.1 have no such packet.
+        // A client tick ends with this packet on 26.2 and 26.3, and the 26.3 server accepts one position per
+        // client tick. 1.20.1 and 1.21.1 have no such packet.
         if (profile.id("playClientTickEndOut") >= 0) {
             sendInPlay(new Buf(profile.id("playClientTickEndOut")));
         }
