@@ -34,8 +34,8 @@ jobs:
             exit 1
           fi
 
-  # Only this pull request can read the entries its runs saved. Left there, they would push those
-  # of dev and main out of the 10 GB the repository has.
+  # Nothing reads the entries saved by the runs of a closed pull request or of its branch. Left
+  # there, they would push those of dev and main out of the 10 GB the repository has.
   delete-caches:
     name: Delete the caches of the pull request
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -44,9 +44,14 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Delete every cache of the merge ref
+      - name: Delete the caches of the merge ref and of the head branch
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh cache delete --all --succeed-on-no-caches --ref "refs/pull/$PR_NUMBER/merge"
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh cache delete --all --succeed-on-no-caches --ref "refs/pull/$PR_NUMBER/merge"
+          if [ "$BRANCH" != main ] && [ "$BRANCH" != dev ]; then
+            gh cache delete --all --succeed-on-no-caches --ref "refs/heads/$BRANCH"
+          fi
