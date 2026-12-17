@@ -173,7 +173,7 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-wrapper-${{ runner.os }}-${{ hashFiles('core/gradle/wrapper/gradle-wrapper.properties') }}
 
-      # Saved by the core job, which resolves everything this one needs.
+      # Saved by the core job: this job builds the same project and runs a part of its tests.
       - name: Restore the Gradle files of the core
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
