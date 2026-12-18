@@ -2,7 +2,7 @@
 
 ### Deletes unused chunks to reduce Minecraft world size, with dry runs and backups
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20%7C%201.21.1%20%7C%2026.3-62B47A?logo=minecraft&logoColor=white)](docs/SUPPORT.md)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20%7C%201.21.1%20%7C%2026.2%20%7C%2026.3-62B47A?logo=minecraft&logoColor=white)](docs/SUPPORT.md)
 [![Loaders](https://img.shields.io/badge/Loaders-Forge%20%7C%20Fabric%20%7C%20NeoForge-2d6a4f)](docs/SUPPORT.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -45,12 +45,13 @@ The full rules are in [docs/SPEC.md](docs/SPEC.md).
    | --- | --- | --- | --- |
    | 1.20.1 | yes | yes | no |
    | 1.21.1 | yes | yes | yes |
+   | 26.2 | yes | yes | yes |
    | 26.3 | yes | yes | yes |
 
 2. Put it in the server's `mods` folder. On a client it is optional: it adds the singleplayer screen, and the commands and startup runs also work in singleplayer.
 3. Start the server once to create `config/chunkpruner.json`.
 
-Java 17 for 1.20.1, 21 for 1.21.1 and 25 for 26.3, as Minecraft itself requires. Support for more Minecraft versions is planned in [docs/SUPPORT.md](docs/SUPPORT.md).
+Java 17 for 1.20.1, 21 for 1.21.1 and 25 for 26.2 and 26.3, as Minecraft itself requires. Support for more Minecraft versions is planned in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Usage
 

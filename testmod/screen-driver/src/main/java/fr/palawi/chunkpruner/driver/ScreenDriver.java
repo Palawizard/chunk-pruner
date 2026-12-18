@@ -18,7 +18,7 @@ import net.minecraft.world.level.storage.LevelStorageSource;
 
 /**
  * Test tool for scripts/check-singleplayer-screen.ps1, the same on Fabric, Forge and NeoForge (each
- * loader's entry point only calls {@link #start}) and on 1.20.1, 1.21.1 and 26.3 (through
+ * loader's entry point only calls {@link #start}) and on 1.20.1, 1.21.1, 26.2 and 26.3 (through
  * {@link Game}). In the real client it works through four worlds the script prepared, in this
  * order, then closes the game:
  *
@@ -410,7 +410,7 @@ public final class ScreenDriver {
     }
 
     /**
-     * Where the world backup runs behind the game's own waiting screen (26.3), the prune starts in
+     * Where the world backup runs behind the game's own waiting screen (26.2 and 26.3), the prune starts in
      * the game thread task that shows the Chunk Pruner screen again. The driver looks at the screen
      * in a task of its own every frame, so it sees it in the first frame after that task, while the
      * prune is still reading the world.

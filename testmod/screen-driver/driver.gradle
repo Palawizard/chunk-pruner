@@ -6,10 +6,12 @@ ext.mcVersion = findProperty('minecraft') ?: '1.21.1'
 ext.band = new Properties()
 file("../../../versions/${mcVersion}-${driverLoader}/gradle.properties").withInputStream { band.load(it) }
 def javaRelease = band.java_release as int
+// The version whose sources the band shares, as in versions/shared/band.gradle.
+def commonVersion = band.common_version ?: mcVersion
 
 sourceSets.main {
-    java.srcDirs = ['../src/main/java', "../src/mc${mcVersion}/java", "../src/${driverLoader}/java"]
-    resources.srcDirs = ["../src/${driverLoader}/resources", "../src/mc${mcVersion}/resources"]
+    java.srcDirs = ['../src/main/java', "../src/mc${commonVersion}/java", "../src/${driverLoader}/java"]
+    resources.srcDirs = ["../src/${driverLoader}/resources", "../src/mc${commonVersion}/resources"]
 }
 
 java {

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('1.20.1', '1.21.1', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '26.2', '26.3')]
     [string]$Minecraft,
     # Folder name under core/src/test/fixtures/worlds. Defaults to the Minecraft version.
     [string]$Name,
@@ -74,6 +74,7 @@ Write-VanillaServerConfig -ServerDir $serverDir -Properties $properties
 $keepSyntax = @{
     '1.20.1' = @{ PackMeta = '{"pack":{"pack_format":15,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",Count:1b}'; Boat = 'boat'; Leash = { param($x, $y, $z) "Leash:{X:$x,Y:$y,Z:$z}" }; LeashTo = 'Leash'; Elytra = 'Item:{id:"minecraft:elytra",Count:1b}' }
     '1.21.1' = @{ PackMeta = '{"pack":{"pack_format":48,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
+    '26.2' = @{ PackMeta = '{"pack":{"min_format":107,"max_format":107,"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
     '26.3' = @{ PackMeta = '{"pack":{"min_format":121,"max_format":121,"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
 }
 if ($Plan -eq 'keep') {
@@ -134,7 +135,7 @@ try {
         Start-Sleep -Seconds 5
         $timeline += 'stayed 5 s at the join position'
         # S4: the plains village that starts in chunk (0, 14) has a street in chunk (5, 14), five
-        # chunks east (same layout on the three versions with this seed). The player stands in
+        # chunks east (same layout on every version with this seed). The player stands in
         # chunk (8, 14), so the start chunk stays beyond the view distance and is never simulated.
         Invoke-RconExpect -Command 'locate structure minecraft:village_plains' -Pattern '\[(-?\d+), ~, (-?\d+)\]' | Out-Null
         Invoke-RconExpect -Command "tp $botName 136 -50 232" -Pattern 'Teleported' | Out-Null

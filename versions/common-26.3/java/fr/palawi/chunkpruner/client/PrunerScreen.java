@@ -181,7 +181,7 @@ public final class PrunerScreen extends Screen {
                 () -> this.minecraft.gui.setScreen(this),
                 (backup, eraseCache) -> {
                     if (backup) {
-                        // 26.3 makes the world backup in the background behind its own waiting
+                        // 26.2 and 26.3 make the world backup in the background behind its own waiting
                         // screen, which has no button: this screen comes back once it is done.
                         EditWorldScreen.makeBackupAndShowToast(access)
                                 .thenAcceptAsync(
@@ -202,7 +202,7 @@ public final class PrunerScreen extends Screen {
                 },
                 Texts.of("chunkpruner.backup.title"),
                 backupDescription(),
-                // 26.3 lets the confirm button say what it starts; earlier versions say "and Load".
+                // 26.2 and 26.3 let the confirm button say what it starts; earlier versions say "and Load".
                 Texts.of("chunkpruner.backup.confirm"),
                 false));
     }

@@ -6,7 +6,7 @@
 #      S10: with a dry run scheduled and no dry-run report yet, `schedule prune` is refused.
 #   2. The scheduled dry run runs at startup, before the levels load; `schedule prune` is accepted.
 #   3. The scheduled prune runs at startup, with a backup; the world then loads without region
-#      errors, and its report gives the mod version. S12: on 1.21.1 and 26.3 the server writes LZ4
+#      errors, and its report gives the mod version. S12: from 1.21.1 the server writes LZ4
 #      regions, and the prune reads them.
 #   4. Auto-prune, turned on in the config, runs a dry run at startup and records it.
 #   5. A world whose unfinished run cannot be finished does not load, and no file of it changes.
@@ -31,6 +31,7 @@ function Install-SmokePermissionPack {
     $meta = switch ($band.compileTarget) {
         '1.20.1' { '{"pack": {"pack_format": 15, "description": "Chunk Pruner smoke"}}' }
         '1.21.1' { '{"pack": {"pack_format": 48, "description": "Chunk Pruner smoke"}}' }
+        '26.2' { '{"pack": {"min_format": 107, "max_format": 107, "description": "Chunk Pruner smoke"}}' }
         default { '{"pack": {"min_format": 121, "max_format": 121, "description": "Chunk Pruner smoke"}}' }
     }
     $folder = if ($band.compileTarget -eq '1.20.1') { 'functions' } else { 'function' }

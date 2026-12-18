@@ -176,7 +176,7 @@ try {
     $smokeScript = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'prod-smoke.ps1') -Raw
     $sourced = @([regex]::Matches($smokeScript, "(?m)^\. \(Join-Path \`$PSScriptRoot '([^']+)'\)") | ForEach-Object { $_.Groups[1].Value })
     $expected = @(@('prod-smoke.ps1') + $sourced | ForEach-Object { Join-Path $PSScriptRoot $_ }) +
-        @('testmod/join-bot/JoinBot.java', 'versions/version-matrix.json', 'gradle.properties', "$($loader.path)/gradle.properties" | ForEach-Object { Join-Path $ProjectRoot $_ })
+        @('testmod/join-bot/JoinBot.java', 'testmod/join-bot/JoinBotProfile.java', 'versions/version-matrix.json', 'gradle.properties', "$($loader.path)/gradle.properties" | ForEach-Object { Join-Path $ProjectRoot $_ })
     $missing = @($expected | ForEach-Object { $_.Replace('\', '/') } | Where-Object { $inputs -notcontains $_ })
     Assert-That (($sourced.Count -ge 3) -and ($missing.Count -eq 0)) "Get-SmokeInputs lists every file of the smoke test (missing: $($missing -join ', '))"
 
@@ -299,6 +299,11 @@ try {
     $lastDimension = $log263.LastIndexOf('Saving chunks for level')
     $boot263.Log = $log263.Substring(0, $lastDimension)
     Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
+    # Until 26.2 the game logs "All dimensions are saved", so a log without it is an unfinished save.
+    $boot262 = @{ Log = $log263.Replace('26.3', '26.2'); LoadedLine = '[chunkpruner] loaded on fabric, band 26.2' }
+    Test-Boot $boot262 @('*did not finish saving the world*') 'fails a 26.2 server that did not log the end of the save'
+    $boot262.Log += "`n[08:48:18] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved"
+    Test-Boot $boot262 @() 'passes a clean boot of 26.2'
     foreach ($failure in 'Failed to save chunk 1,2', 'Failed to store chunk [1, 2]', 'Failed to save level /server/smokeworld', 'Could not save data to /server/smokeworld/data/raids.dat', 'Failed to save player data for Explorer', "Couldn't save stats", "Couldn't save player advancements to /server/smokeworld/advancements/a.json", 'Failed to synchronize chunks', 'Exception stopping the server') {
         # Before the stop command, as after a `save-all flush`: the rest of the log looks normal.
         $failedLog = $bootLog.Replace('[16Dec2026 11:51:54.292]', "[12:00:00] [Server thread/ERROR]: $failure`n[16Dec2026 11:51:54.292]")

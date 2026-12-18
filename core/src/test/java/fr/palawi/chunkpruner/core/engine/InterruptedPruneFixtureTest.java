@@ -59,7 +59,7 @@ class InterruptedPruneFixtureTest {
                 new Object[] {NEVER, 0, 2},
                 new Object[] {NEVER, 0, 10},
                 new Object[] {NEVER, 0, 40});
-        return Stream.of("1.20.1", "1.21.1", "26.3")
+        return Stream.of("1.20.1", "1.21.1", "26.2", "26.3")
                 .flatMap(world -> moments.stream().map(m -> Arguments.of(world, m[0], m[1], m[2])));
     }
 

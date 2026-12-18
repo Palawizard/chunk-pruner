@@ -19,7 +19,12 @@ class WorldDataTest {
     Path temp;
 
     @ParameterizedTest
-    @CsvSource({"1.20.1, 3465, LEGACY", "1.21.1, 3955, LEGACY", "26.3, 5023, DIMENSION_FOLDERS"})
+    @CsvSource({
+        "1.20.1, 3465, LEGACY",
+        "1.21.1, 3955, LEGACY",
+        "26.2, 4903, DIMENSION_FOLDERS",
+        "26.3, 5023, DIMENSION_FOLDERS"
+    })
     void readsVersionLayoutAndPoints(String name, int dataVersion, WorldLayout layout) throws Exception {
         Path world = FixtureWorlds.committed(name);
         WorldData data = WorldData.read(world);

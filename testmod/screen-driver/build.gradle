@@ -5,13 +5,13 @@ plugins {
 }
 
 // The Fabric build of the screen driver, with the same Minecraft and loader as the Fabric band
-// whose screen it drives: -Pminecraft=1.20.1, 1.21.1 (the default) or 26.3. The Forge and NeoForge
+// whose screen it drives: -Pminecraft=1.20.1, 1.21.1 (the default), 26.2 or 26.3. The Forge and NeoForge
 // builds of the same sources are in forge/, forge-26.3/ and neoforge/.
 def mcVersion = findProperty('minecraft') ?: '1.21.1'
 def band = new Properties()
 file("../../versions/${mcVersion}-fabric/gradle.properties").withInputStream { band.load(it) }
-// 26.3 ships without obfuscation, so Loom has nothing to remap there.
-def obfuscated = mcVersion != '26.3'
+// The 26.x versions ship without obfuscation, so Loom has nothing to remap there.
+def obfuscated = !mcVersion.startsWith('26.')
 apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 repositories {
@@ -29,7 +29,7 @@ dependencies {
 }
 
 // The driver itself, what differs between versions, and the Fabric entry point and metadata.
-sourceSets.main.java.srcDirs "src/mc${mcVersion}/java", 'src/fabric/java'
+sourceSets.main.java.srcDirs "src/mc${band.common_version ?: mcVersion}/java", 'src/fabric/java'
 sourceSets.main.resources.srcDirs 'src/fabric/resources'
 
 java {
