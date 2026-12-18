@@ -68,7 +68,7 @@ The scripts run on PowerShell 7 (`pwsh`, Windows, Linux or macOS) and on Windows
 ./scripts/make-benchmark-world.ps1 -Minecraft 1.21.1 -Side 20    make the large normal-terrain world of the scan benchmark
 ```
 
-Fixture worlds and the tests built on them are described in [docs/TESTING.md](docs/TESTING.md). To run the core tests on normal-terrain worlds made with `make-fixture-world.ps1 -LevelType normal -OutputRoot build/generated-worlds`, pass `-PgeneratedWorlds=../build/generated-worlds` to `./gradlew test` in `core/`. The S1, S2 and S6 tests and the parallel scan then take these worlds instead of the committed ones.
+Fixture worlds and the tests built on them are described in [docs/TESTING.md](docs/TESTING.md). To run the core tests on normal-terrain worlds made with `make-fixture-world.ps1 -LevelType normal -OutputRoot build/generated-worlds`, pass `-PgeneratedWorlds=../build/generated-worlds` to `./gradlew test` in `core/`. The S1, S2 and S6 tests, the parallel scan and the K4 and K5 measurement then take these worlds instead of the committed ones.
 
 Band ids and loaders are listed in `versions/version-matrix.json`. Server installs are cached in `build/prod-smoke`, and `prod-smoke-all.ps1 -SkipBuild` skips a band and loader that already passed with the same JAR, smoke scripts, join client, version matrix and `gradle.properties` files. To fix formatting, run `./gradlew spotlessApply` in `core/` or in a band folder, `./gradlew -p ../versions spotlessApply` in `core/` for the code under `versions/shared` and `versions/common-*`, and `./gradlew -p ../testmod spotlessApply` in `core/` for the test tools under `testmod/`.
 
