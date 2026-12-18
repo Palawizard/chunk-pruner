@@ -45,7 +45,7 @@ class NbtFieldReaderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void readsTheRequestedLevelDatFieldsOnly(String world) throws Exception {
         byte[] data = levelDat(world);
         Map<String, Object> tree = ReferenceNbt.readRoot(data);

@@ -10,7 +10,7 @@ import java.util.zip.InflaterInputStream;
 
 /**
  * Chunk compression ids of {@code RegionFileVersion}: 1 gzip, 2 zlib, 3 none on 1.20.1, plus
- * 4 LZ4 and 127 custom on 1.21.1, 26.2 and 26.3. LZ4 is read with the lz4-java library when it is on
+ * 4 LZ4 and 127 custom on 1.21.1 and later. LZ4 is read with the lz4-java library when it is on
  * the class path (Minecraft bundles it from 1.20.5); without it, or for any other id, a chunk
  * cannot be read and is kept (K7).
  */

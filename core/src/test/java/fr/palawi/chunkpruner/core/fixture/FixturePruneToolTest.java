@@ -40,7 +40,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void aWorldPrunedLikeTheReferencePasses(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(reference, temp.resolve("world"));
@@ -48,7 +48,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void anUnprunedWorldFails(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(source, temp.resolve("world"));
@@ -56,7 +56,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void aWorldMissingAKeptRegionFails(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(reference, temp.resolve("world"));
@@ -66,7 +66,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void prunedChunksTheGameSavedAgainAreCountedNotFailed(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(reference, temp.resolve("world"));
@@ -79,7 +79,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void aKeptChunkChangedWithoutANewSaveTimeFails(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(reference, temp.resolve("world"));
@@ -94,7 +94,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void anUnreadableKeptChunkFails(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(reference, temp.resolve("world"));
@@ -108,7 +108,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void aWorldWhereEveryRemovedChunkWasSavedAgainFails(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(source, temp.resolve("world"));
@@ -119,7 +119,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void aRemovedChunkLeftWithItsOldSaveTimeFails(String name) throws Exception {
         pruneReference(name);
         Path world = FixtureWorlds.copy(reference, temp.resolve("world"));
@@ -149,7 +149,7 @@ class FixturePruneToolTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "26.2", "26.3"})
+    @ValueSource(strings = {"1.20.1", "1.21.1", "26.1.2", "26.2", "26.3"})
     void interruptLeavesAJournalAndARewrittenRegion(String name) throws Exception {
         Path original = FixtureWorlds.committed(name);
         Path world = FixtureWorlds.copy(original, temp.resolve("world"));

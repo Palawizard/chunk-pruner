@@ -25,7 +25,7 @@ import java.util.zip.GZIPInputStream;
  *   <li>1.20.1 and 1.21.1: world spawn {@code Data.SpawnX/SpawnZ} (overworld), host player in
  *       {@code Data.Player}; player last position {@code Pos} (doubles) and {@code Dimension},
  *       respawn {@code SpawnX/SpawnZ} and {@code SpawnDimension} (overworld when absent).
- *   <li>26.2 and 26.3: world spawn {@code Data.spawn} with {@code dimension} and {@code pos} (int array),
+ *   <li>26.1.2 to 26.3: world spawn {@code Data.spawn} with {@code dimension} and {@code pos} (int array),
  *       no host player in {@code level.dat}; player respawn {@code respawn} with {@code dimension}
  *       and {@code pos}.
  * </ul>
