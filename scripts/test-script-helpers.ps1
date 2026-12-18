@@ -300,7 +300,7 @@ try {
     $boot263.Log = $log263.Substring(0, $lastDimension)
     Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
     # Until 26.2 the game logs "All dimensions are saved", so a log without it is an unfinished save.
-    foreach ($version in '26.1.2', '26.2') {
+    foreach ($version in '1.21.11', '26.1.2', '26.2') {
         $older = @{ Log = $log263.Replace('26.3', $version); LoadedLine = "[chunkpruner] loaded on fabric, band $version" }
         Test-Boot $older @('*did not finish saving the world*') "fails a $version server that did not log the end of the save"
         $older.Log += "`n[08:48:18] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved"

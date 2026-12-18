@@ -3,7 +3,7 @@ param(
     # The band JAR of that version and loader, loaded in the real client.
     [Parameter(Mandatory)]
     [string]$Jar,
-    [ValidateSet('1.20.1', '1.21.1', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft = '1.21.1',
     [ValidateSet('fabric', 'forge', 'neoforge')]
     [string]$Loader = 'fabric',
@@ -65,7 +65,7 @@ switch ($Loader) {
     'fabric' { $version = "fabric:${Minecraft}:$($bandProps['fabric_loader_version'])"; $driverProject = '' }
     'forge' {
         $version = "forge::$Minecraft-$($bandProps['forge_version'])"
-        $driverProject = if ($Minecraft -like '26.*') { 'forge-26.3' } else { 'forge' }
+        $driverProject = if ($Minecraft -like '26.*' -or $Minecraft -eq '1.21.11') { 'forge-26.3' } else { 'forge' }
     }
     'neoforge' { $version = "neoforge::$($bandProps['neo_version'])"; $driverProject = 'neoforge' }
 }
@@ -386,7 +386,7 @@ $serverStart = Get-LineIndex -Lines $logLines -Pattern 'Starting integrated mine
 $e1Start = Get-LineIndex -Lines $logLines -Pattern 'Chunk Pruner: pruning for auto-prune before the world loads'
 $e1Done = Get-LineIndex -Lines $logLines -Pattern 'Chunk Pruner: Removed .* Report: .*Startup'
 # The first line the game logs once it has created the levels; it logs nothing while it creates them.
-$levelLine = if ($Minecraft -like '26.*') { 'Loading \d+ persistent chunks' } else { 'Preparing start region for dimension' }
+$levelLine = if ($Minecraft -like '26.*' -or $Minecraft -eq '1.21.11') { 'Loading \d+ persistent chunks' } else { 'Preparing start region for dimension' }
 $levels = Get-LineIndex -Lines $logLines -Pattern $levelLine
 if ($serverStart -lt 0 -or $e1Start -le $serverStart -or $e1Done -le $e1Start -or $levels -le $e1Done) {
     throw "The client log does not show the integrated server pruning before it loads the levels (lines $serverStart, $e1Start, $e1Done, $levels)."

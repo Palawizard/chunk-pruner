@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('1.20.1', '1.21.1', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft,
     # The world folder to check (the one with level.dat). It is copied first, never changed.
     [Parameter(Mandatory)]
