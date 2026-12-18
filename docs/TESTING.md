@@ -140,7 +140,7 @@ The `Fixture worlds` job runs once per version, in parallel with the band jobs, 
 | `Build` steps of the 14 bands, in all | 1,355 s | 358 s |
 | `Core tests` | 4 min 13 s | 5 min 53 s |
 
-In a `Fixture worlds` job, the normal-terrain world takes about 2 min, S1, S2, S6 and the parallel scan 42 s to 1 min 12 s, and the server checks 1 min 29 s to 1 min 58 s. The tests of that job take the generated world of its version only, so a new version adds a job and does not make the others longer. `Core tests` runs the same tests on the committed worlds of all the versions, so it does get longer with each one.
+In a `Fixture worlds` job, the normal-terrain world takes about 2 min, S1, S2, S6 and the parallel scan 42 s to 1 min 12 s, and the server checks 1 min 29 s to 1 min 58 s. The tests of that job take the generated world of its version only, so a new version adds a job and does not make the others longer. `Core tests` runs the same tests on the committed worlds of all the versions, so it does get longer with each one. Both attempts ran it on the same commit: the difference between its two times comes from the runner.
 
 The core and each band keep their own Gradle cache entry (`actions/cache` in `ci.yml`), and the Gradle distribution has one per version. The entry of a band holds its dependencies and the Minecraft files of its toolchain. The key of a band covers the Gradle files that choose what it downloads, so a new mod version does not empty it. The smoke tests still download their servers.
 
