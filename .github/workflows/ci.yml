@@ -203,15 +203,17 @@ jobs:
                       print(path, 'chunks over 1 sector:', sum(1 for c in counts if c > 1), 'max sectors:', max(counts or [0]))
           PY
 
-      - name: Run S1, S2, S6 and the parallel scan on the committed and the generated world, and measure K4 and K5
+      # The core job runs the same tests on the committed worlds. The dot in the filters keeps out
+      # InterruptedPruneFixtureTest, which only takes committed worlds.
+      - name: Run S1, S2, S6 and the parallel scan on the generated world, and measure K4 and K5
         run: |
           gradle_java=$(jq -r '.core.gradleJava' versions/version-matrix.json)
           JAVA_HOME="$(printenv "JAVA_HOME_${gradle_java}_X64")" || { echo "No JDK ${gradle_java} set up."; exit 1; }
           export JAVA_HOME
           cd core
           ./gradlew writeFixtureClasspath test --no-daemon -PgeneratedWorlds=../build/generated-worlds \
-            --tests '*DryRunFixtureTest' --tests '*PruneFixtureTest' --tests '*DamagedRegionFixtureTest' \
-            --tests '*KeepShareMeasurementTest' --tests '*ParallelScanFixtureTest' \
+            --tests '*.DryRunFixtureTest' --tests '*.PruneFixtureTest' --tests '*.DamagedRegionFixtureTest' \
+            --tests '*.KeepShareMeasurementTest' --tests '*.ParallelScanFixtureTest' \
             -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64
 
       # Share of the chunks K1 and K8 alone would prune that K4 and K5 keep (ARCHITECTURE).
@@ -308,12 +310,13 @@ jobs:
           key: gradle-wrapper-${{ runner.os }}-${{ hashFiles(format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path)) }}
 
       # The key covers the files that choose what the band downloads, so a new mod version keeps the
-      # entry.
+      # entry. Raise v2 when the step that makes the entry lighter changes.
       - name: Cache the Gradle files of the band
+        id: band-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches
-          key: gradle-${{ runner.os }}-${{ matrix.artifact }}-${{ hashFiles(format('{0}/*.gradle', matrix.path), format('{0}/gradle.properties', matrix.path), format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path), 'versions/shared/band.gradle') }}
+          key: gradle-${{ runner.os }}-v2-${{ matrix.artifact }}-${{ hashFiles(format('{0}/*.gradle', matrix.path), format('{0}/gradle.properties', matrix.path), format('{0}/gradle/wrapper/gradle-wrapper.properties', matrix.path), 'versions/shared/band.gradle') }}
 
       - name: Build
         working-directory: ${{ matrix.path }}
@@ -323,6 +326,22 @@ jobs:
           JAVA_HOME="$(printenv "JAVA_HOME_${GRADLE_JAVA}_X64")" || { echo "No JDK ${GRADLE_JAVA} set up."; exit 1; }
           export JAVA_HOME
           ./gradlew clean build --no-daemon -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      # The 10 GB of the repository hold the entries of every band. The next build does not need these
+      # files, or gets them again from Mojang in a few seconds: the Minecraft JARs, the JDK 8 of
+      # ForgeGradle 7, the intermediate steps of ForgeGradle 6 and the backups of Loom.
+      - name: Make the new cache entry lighter
+        if: steps.band-cache.outputs.cache-hit != 'true'
+        run: |
+          shopt -s nullglob globstar
+          cd ~/.gradle/caches
+          du -sh .
+          rm -rf minecraftforge/forgegradle/mavenizer/caches/OpenJDK* \
+            minecraftforge/forgegradle/mavenizer/caches/minecraft_tasks/*/*.jar \
+            forge_gradle/mcp_repo/de forge_gradle/minecraft_repo/versions/*/client.jar \
+            neoformruntime/artifacts/minecraft_*.jar \
+            fabric-loom/**/*.jar.backup fabric-loom/*/minecraft-*.jar
+          du -sh .
 
       - name: Smoke test the release JAR on a real dedicated server
         shell: pwsh

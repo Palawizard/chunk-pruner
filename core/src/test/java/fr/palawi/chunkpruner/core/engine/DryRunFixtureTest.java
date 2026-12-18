@@ -28,7 +28,7 @@ class DryRunFixtureTest {
     Path temp;
 
     static List<Fixture> fixtures() throws Exception {
-        return FixtureWorlds.all();
+        return FixtureWorlds.selected();
     }
 
     @ParameterizedTest

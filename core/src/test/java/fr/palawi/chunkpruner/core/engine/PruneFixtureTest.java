@@ -36,7 +36,7 @@ class PruneFixtureTest {
     Path temp;
 
     static Stream<Arguments> cases() throws Exception {
-        return FixtureWorlds.all().stream()
+        return FixtureWorlds.selected().stream()
                 .flatMap(f -> Stream.of(Arguments.of(f, 4, 1), Arguments.of(f, 0, 0), Arguments.of(f, 0, 1)));
     }
 

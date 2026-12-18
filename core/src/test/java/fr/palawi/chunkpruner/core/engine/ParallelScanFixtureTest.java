@@ -38,7 +38,7 @@ class ParallelScanFixtureTest {
 
     static Stream<Fixture> worlds() throws Exception {
         Fixture lz4 = new Fixture(FixtureWorlds.LZ4, FixtureWorlds.committed(FixtureWorlds.LZ4), true);
-        return Stream.concat(FixtureWorlds.all().stream(), Stream.of(lz4));
+        return Stream.concat(FixtureWorlds.selected().stream(), Stream.of(lz4));
     }
 
     @ParameterizedTest(name = "{0}")
