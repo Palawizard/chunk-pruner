@@ -130,10 +130,18 @@ Windows PowerShell 5.1 started from a PowerShell 7 session inherits its `PSModul
 
 ## CI time
 
-The `Fixture worlds` job runs once per version, in parallel with the band jobs, on `ubuntu-latest`. Measured on 2026-12-18 with 14 bands and five versions (run 50256783277): 9 min 37 s for 1.20.1 (normal-terrain world 2 min 12 s, S1, S2 and S6 5 min 4 s, the server checks 2 min 7 s) and 7 min 22 s to 7 min 35 s for the four others. The band jobs took 1 min 42 s to 6 min 24 s, the longest being 26.1.2 on Forge, which had no cache entry yet. The whole run took 9 min 46 s, against 7 min 29 s with 11 bands and four versions (run 50253424311).
+The `Fixture worlds` job runs once per version, in parallel with the band jobs, on `ubuntu-latest`. Measured on 2026-12-18 with 14 bands and five versions, on the two attempts of run 50265545206: the first had no cache entry for the bands, the second had them all.
 
-In every `Fixture worlds` job, the S1, S2 and S6 step takes the committed worlds of all the versions and the normal-terrain world of its own version, so each new version makes all these jobs longer. It took about 3 min with four versions, and 3 min 31 s to 5 min 4 s with five.
+| | First attempt | Second attempt |
+|---|---|---|
+| Whole run | 7 min 0 s | 5 min 58 s |
+| `Fixture worlds` jobs | 4 min 26 s to 5 min 8 s | 4 min 18 s to 5 min 23 s |
+| Band jobs | 2 min 24 s to 5 min 36 s | 1 min 21 s to 3 min 49 s |
+| `Build` steps of the 14 bands, in all | 1,355 s | 358 s |
+| `Core tests` | 4 min 13 s | 5 min 53 s |
 
-The core and each band keep their own Gradle cache entry (`actions/cache` in `ci.yml`), and the Gradle distribution has one per version. The entry of a band holds its dependencies and the Minecraft files of its toolchain. The key of a band covers the Gradle files that choose what it downloads, so a new mod version does not empty it. Measured on 2026-12-17 on the same commit: the `Build` steps of the 8 bands took 835 s in all without any entry (run 50082432091) and 180 s with them (run 50084211879), and the whole run 7 min 20 s, then 6 min 34 s. The smoke tests still download their servers.
+In a `Fixture worlds` job, the normal-terrain world takes about 2 min, S1, S2, S6 and the parallel scan 42 s to 1 min 12 s, and the server checks 1 min 29 s to 1 min 58 s. The tests of that job take the generated world of its version only, so a new version adds a job and does not make the others longer. `Core tests` runs the same tests on the committed worlds of all the versions, so it does get longer with each one.
 
-One full set of entries takes 6.9 GB for the 14 bands, measured on 2026-12-18: 5.1 GB for the 11 bands other than 26.1.2, 1.5 GB for the three of 26.1.2 (saved by run 50256783277), and 0.3 GB for the core and the two Gradle distributions. GitHub gives the repository 10 GB, shared by `dev`, `main` and the open pull requests. Two full sets no longer fit: a pull request that changes every key, for example through `versions/shared/band.gradle`, makes GitHub evict the least recently used entries, and the jobs that miss theirs download everything again. Closing a pull request of this repository deletes the entries of its runs and those of its branch, unless that branch is `dev` or `main`.
+The core and each band keep their own Gradle cache entry (`actions/cache` in `ci.yml`), and the Gradle distribution has one per version. The entry of a band holds its dependencies and the Minecraft files of its toolchain. The key of a band covers the Gradle files that choose what it downloads, so a new mod version does not empty it. The smoke tests still download their servers.
+
+Before a band job saves a new entry, it removes the files that the next build does not need or gets again from Mojang. One full set of entries takes 4.5 GB for the 14 bands, measured on 2026-12-18: 4.2 GB for the bands, from 148 MB (26.1.2 on Fabric) to 482 MB (26.3 on Forge), and 0.3 GB for the core and the two Gradle distributions. GitHub gives the repository 10 GB, shared by `dev`, `main` and the open pull requests, so two full sets fit and a third does not: GitHub then evicts the least recently used entries, and the jobs that miss theirs download everything again. A pull request that changes every key, for example through `versions/shared/band.gradle`, saves a full set. Closing a pull request of this repository deletes the entries of its runs and those of its branch, unless that branch is `dev` or `main`.
