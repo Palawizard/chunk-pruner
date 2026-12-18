@@ -5,7 +5,7 @@ plugins {
 }
 
 // The Fabric build of the screen driver, with the same Minecraft and loader as the Fabric band
-// whose screen it drives: -Pminecraft=1.20.1, 1.21.1 (the default), 26.2 or 26.3. The Forge and NeoForge
+// whose screen it drives: -Pminecraft=1.20.1, 1.21.1 (the default), 26.1.2, 26.2 or 26.3. The Forge and NeoForge
 // builds of the same sources are in forge/, forge-26.3/ and neoforge/.
 def mcVersion = findProperty('minecraft') ?: '1.21.1'
 def band = new Properties()

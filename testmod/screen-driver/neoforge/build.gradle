@@ -4,7 +4,7 @@ plugins {
 }
 
 // The NeoForge build of the screen driver (ModDevGradle), built with that NeoForge band's Gradle
-// wrapper: -Pminecraft=1.21.1, 26.2 or 26.3.
+// wrapper: -Pminecraft=1.21.1, 26.1.2, 26.2 or 26.3.
 ext.driverLoader = 'neoforge'
 apply from: '../driver.gradle'
 

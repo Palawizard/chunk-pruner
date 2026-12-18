@@ -6,6 +6,7 @@
 $fixtureVersions = @{
     '1.20.1' = @{ Java = 17; Protocol = 763 }
     '1.21.1' = @{ Java = 21; Protocol = 767 }
+    '26.1.2' = @{ Java = 25; Protocol = 775 }
     '26.2' = @{ Java = 25; Protocol = 776 }
     '26.3' = @{ Java = 25; Protocol = 777 }
 }

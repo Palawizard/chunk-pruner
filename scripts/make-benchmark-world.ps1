@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('1.20.1', '1.21.1', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft = '1.21.1',
     # Side of the square of full regions to generate, centred on region (0, 0).
     [ValidateRange(1, 100)]
@@ -52,7 +52,7 @@ Remove-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -ErrorAction S
 
 function Test-RegionFull([int]$Rx, [int]$Rz) {
     # The region file on disk holds its 1024 chunks.
-    # 26.2 and 26.3 keep the overworld under dimensions/, like the other dimensions.
+    # 26.1.2 and later keep the overworld under dimensions/, like the other dimensions.
     $folder = if (Test-Path -LiteralPath (Join-Path $serverDir 'world/dimensions')) { 'world/dimensions/minecraft/overworld/region' } else { 'world/region' }
     $file = Join-Path $serverDir "$folder/r.$Rx.$Rz.mca"
     if (-not (Test-Path -LiteralPath $file)) { return $false }

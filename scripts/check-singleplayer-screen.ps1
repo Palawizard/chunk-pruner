@@ -3,7 +3,7 @@ param(
     # The band JAR of that version and loader, loaded in the real client.
     [Parameter(Mandatory)]
     [string]$Jar,
-    [ValidateSet('1.20.1', '1.21.1', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft = '1.21.1',
     [ValidateSet('fabric', 'forge', 'neoforge')]
     [string]$Loader = 'fabric',

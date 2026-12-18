@@ -22,6 +22,7 @@ class WorldDataTest {
     @CsvSource({
         "1.20.1, 3465, LEGACY",
         "1.21.1, 3955, LEGACY",
+        "26.1.2, 4790, DIMENSION_FOLDERS",
         "26.2, 4903, DIMENSION_FOLDERS",
         "26.3, 5023, DIMENSION_FOLDERS"
     })

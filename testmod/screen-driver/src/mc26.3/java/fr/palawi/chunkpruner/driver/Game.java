@@ -21,11 +21,11 @@ import net.minecraft.world.level.storage.LevelStorageSource;
  * press takes the input that pressed it.
  */
 final class Game {
-    // 26.2 and 26.3 let the mod name the confirm button of the backup prompt.
+    // 26.1.2 and later let the mod name the confirm button of the backup prompt.
     static final String BACKUP_CONFIRM = "chunkpruner.backup.confirm";
     private static final int ENTER = 257;
 
-    // 26.2 and 26.3 make the world backup on another thread, behind its own waiting screen.
+    // 26.1.2 and later make the world backup on another thread, behind its own waiting screen.
     static final boolean BACKUP_IN_BACKGROUND = true;
 
     private Game() {}

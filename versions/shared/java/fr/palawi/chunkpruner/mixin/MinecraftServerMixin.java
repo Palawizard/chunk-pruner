@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * E1: runs before the server creates its levels. {@code loadLevel} is where dedicated and
  * integrated servers build their levels, after the world storage and its session lock are open and
- * before any chunk is read (same method on 1.20.1, 1.21.1, 26.2 and 26.3).
+ * before any chunk is read (same method on 1.20.1, 1.21.1 and from 26.1.2 to 26.3).
  */
 @Mixin(MinecraftServer.class)
 abstract class MinecraftServerMixin {

@@ -32,7 +32,7 @@ The starting point is the band layout of Pala's Item Clear. It will change where
 
 Loader versions were checked on 2026-10-31 against the Fabric meta API, the Forge Maven and the NeoForge Maven, and the 26.x rows again on 2026-12-18. Minecraft 26.4 and 26.4.1 are released, but their band waits for a stable NeoForge build. Re-check every row before each release.
 
-The 26.1 patches are a band of their own because the code of 26.2 does not compile on them: `setScreen` is still a method of `Minecraft` there (checked on 2026-12-17).
+The 26.1 patches are a band of their own because the code of 26.2 does not compile on them: `setScreen` is still a method of `Minecraft` there (checked on 2026-12-17). The bands are built and tested on 26.1.2 only, and their JARs declare that version alone.
 
 ## Priority
 
