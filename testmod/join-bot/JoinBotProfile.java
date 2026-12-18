@@ -40,8 +40,7 @@ record JoinBotProfile(
                     Map.entry("playMovePlayerPosRotOut", 21),
                     Map.entry("playPongOut", 32)));
 
-    // 1.21.1 (protocol 767), 26.2 (protocol 776) and 26.3 (protocol 777): ids from the server's generated
-    // packets.json report.
+    // 1.21.1 (protocol 767): ids from the server's generated packets.json report, as for every later version.
     private static final JoinBotProfile MC_1_21_1 = new JoinBotProfile(
             "1.21.1",
             767,
