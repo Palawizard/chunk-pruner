@@ -126,13 +126,19 @@ function Invoke-NativeCapture {
     }
 }
 
+function Get-JoinBotSources {
+    $folder = Join-Path $ProjectRoot 'testmod/join-bot'
+    return @(Get-ChildItem -LiteralPath $folder -Filter '*.java' -File | Sort-Object Name | ForEach-Object { Join-Path $folder $_.Name })
+}
+
 function Get-SmokeInputs {
     # The files that decide, with the JAR, what the smoke test of one band and loader checks: its
     # scripts, the join client, the loader version and the matrix.
     param([object]$LoaderConfig)
     $scripts = 'prod-smoke.ps1', 'smoke-scenarios.ps1', 'smoke-verdict.ps1', 'vanilla-server.ps1', 'common.ps1'
     return @($scripts | ForEach-Object { Join-Path $PSScriptRoot $_ }) +
-        @('testmod/join-bot/JoinBot.java', 'versions/version-matrix.json', 'gradle.properties' | ForEach-Object { Join-Path $ProjectRoot $_ }) +
+        @(Get-JoinBotSources) +
+        @('versions/version-matrix.json', 'gradle.properties' | ForEach-Object { Join-Path $ProjectRoot $_ }) +
         @(Join-Path (Get-BandDirectory $LoaderConfig) 'gradle.properties')
 }
 

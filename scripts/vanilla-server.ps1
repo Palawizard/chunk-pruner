@@ -236,7 +236,7 @@ function Install-JoinBotClasses {
     $javacName = 'javac'
     if ($OnWindows) { $javacName = 'javac.exe' }
     $javac = Join-Path (Split-Path -Parent $JavaExe) $javacName
-    & $javac -d $Destination (Join-Path $ProjectRoot 'testmod/join-bot/JoinBot.java')
+    & $javac -d $Destination @(Get-JoinBotSources)
     if ($LASTEXITCODE -ne 0) { throw "javac failed on the join bot (exit code $LASTEXITCODE)." }
 }
 

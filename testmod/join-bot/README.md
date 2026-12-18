@@ -17,7 +17,7 @@ This copy extends the second fix to every packet the client writes in the play p
 
 ## Packet ids and layouts
 
-One profile per protocol: 763 (1.20.1), 767 (1.21.1), 776 (26.2) and 777 (26.3).
+One profile per protocol, in `JoinBotProfile.java`: 763 (1.20.1), 767 (1.21.1), 776 (26.2) and 777 (26.3).
 
 - 1.20.1: ids are the registration order of the serverbound play packets in `ConnectionProtocol` (decompiled with Loom `genSources`). `move_player_pos_rot` is 21.
 - 1.21.1, 26.2 and 26.3: ids from the server's own report, `java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports` (`reports/packets.json`). `move_player_pos_rot` is 27 on 1.21.1 and 31 on 26.2 and 26.3, `client_tick_end` is 13 on 26.2 and 26.3 and does not exist on 1.21.1.
@@ -36,10 +36,11 @@ Checked on 2026-11-16 on the vanilla dedicated servers 1.20.1, 1.21.1 and 26.3 (
 
 ## Use
 
-Run it with the JDK of the server's Minecraft version (17, 21 or 25):
+Compile both files, then run the client, with the JDK of the server's Minecraft version (17, 21 or 25):
 
 ```text
-java JoinBot.java --port 25600 --protocol 763 --name Explorer --stay-seconds 3600 --view-distance 5
+javac -d classes JoinBot.java JoinBotProfile.java
+java -cp classes JoinBot --port 25600 --protocol 763 --name Explorer --stay-seconds 3600 --view-distance 5
 ```
 
 With `--leave-file <path>` it also leaves as soon as that file exists, before the end of `--stay-seconds`.
