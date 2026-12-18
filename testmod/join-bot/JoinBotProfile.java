@@ -85,6 +85,54 @@ record JoinBotProfile(
                     Map.entry("playMovePlayerPosRotOut", 27),
                     Map.entry("playPongOut", 39)));
 
+    private static final JoinBotProfile MC_26_1 = new JoinBotProfile(
+            "26.1",
+            775,
+            true,
+            false,
+            true,
+            true,
+            false,
+            Map.ofEntries(
+                    Map.entry("loginDisconnect", 0),
+                    Map.entry("loginSuccess", 2),
+                    Map.entry("loginCompression", 3),
+                    Map.entry("loginCustomQuery", 4),
+                    Map.entry("loginCookieRequest", 5),
+                    Map.entry("loginAcknowledged", 3),
+                    Map.entry("loginCustomQueryAnswer", 2),
+                    Map.entry("loginCookieResponse", 4),
+                    Map.entry("cfgCookieRequest", 0),
+                    Map.entry("cfgDisconnect", 2),
+                    Map.entry("cfgFinish", 3),
+                    Map.entry("cfgKeepAlive", 4),
+                    Map.entry("cfgPing", 5),
+                    Map.entry("cfgSelectKnownPacks", 14),
+                    Map.entry("cfgCodeOfConduct", 19),
+                    Map.entry("cfgClientInformationOut", 0),
+                    Map.entry("cfgCookieResponseOut", 1),
+                    Map.entry("cfgFinishOut", 3),
+                    Map.entry("cfgKeepAliveOut", 4),
+                    Map.entry("cfgPongOut", 5),
+                    Map.entry("cfgSelectKnownPacksOut", 7),
+                    Map.entry("cfgAcceptCodeOfConductOut", 9),
+                    Map.entry("playChunkBatchFinished", 11),
+                    Map.entry("playDisconnect", 32),
+                    Map.entry("playKeepAlive", 44),
+                    Map.entry("playLogin", 49),
+                    Map.entry("playPing", 61),
+                    Map.entry("playPlayerPosition", 72),
+                    Map.entry("playStartConfiguration", 118),
+                    Map.entry("playAcceptTeleportationOut", 0),
+                    Map.entry("playChunkBatchReceivedOut", 11),
+                    Map.entry("playClientInformationOut", 14),
+                    Map.entry("playClientTickEndOut", 13),
+                    Map.entry("playConfigurationAcknowledgedOut", 16),
+                    Map.entry("playKeepAliveOut", 28),
+                    Map.entry("playMovePlayerPosRotOut", 31),
+                    Map.entry("playPlayerLoadedOut", 44),
+                    Map.entry("playPongOut", 45)));
+
     private static final JoinBotProfile MC_26_2 = new JoinBotProfile(
             "26.2",
             776,
@@ -181,7 +229,7 @@ record JoinBotProfile(
                     Map.entry("playPlayerLoadedOut", 44),
                     Map.entry("playPongOut", 45)));
 
-    static final List<JoinBotProfile> ALL = List.of(MC_1_20_1, MC_1_21_1, MC_26_2, MC_26_3);
+    static final List<JoinBotProfile> ALL = List.of(MC_1_20_1, MC_1_21_1, MC_26_1, MC_26_2, MC_26_3);
 
     int id(String packet) {
         return ids.getOrDefault(packet, -1);
