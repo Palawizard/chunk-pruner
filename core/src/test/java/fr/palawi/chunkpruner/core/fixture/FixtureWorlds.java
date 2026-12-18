@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * The fixture worlds: the committed superflat worlds (always), and the normal-terrain worlds
- * generated in CI when {@code chunkpruner.generatedWorlds} names their folder.
+ * The fixture worlds: the committed superflat worlds, or the normal-terrain worlds generated in CI
+ * when {@code chunkpruner.generatedWorlds} names their folder.
  */
 public final class FixtureWorlds {
     public static final List<String> COMMITTED = List.of("1.20.1", "1.21.1", "26.1.2", "26.2", "26.3");
@@ -31,27 +31,28 @@ public final class FixtureWorlds {
         return Path.of(root, "worlds", name, "world");
     }
 
-    /** Committed worlds first, then generated ones, as "label=path" for parameterized tests. */
-    public static List<Fixture> all() throws IOException {
+    /**
+     * The worlds of the parameterized tests: the generated ones when their folder is given, else the
+     * committed ones. The {@code Core tests} job of CI covers the committed worlds, so the jobs that
+     * generate a world do not test them again.
+     */
+    public static List<Fixture> selected() throws IOException {
         List<Fixture> result = new ArrayList<>();
-        for (String name : COMMITTED) {
-            result.add(new Fixture(name, committed(name), true));
-        }
-        for (String name : KEEP) {
-            result.add(new Fixture(name, committed(name), true));
-        }
         String generated = System.getProperty("chunkpruner.generatedWorlds");
-        if (generated != null && !generated.isBlank()) {
-            try (Stream<Path> folders = Files.list(Path.of(generated))) {
-                for (Path folder : folders.sorted().toList()) {
-                    if (Files.isRegularFile(folder.resolve("world/level.dat"))) {
-                        result.add(new Fixture("generated " + folder.getFileName(), folder.resolve("world"), false));
-                    }
+        if (generated == null || generated.isBlank()) {
+            Stream.concat(COMMITTED.stream(), KEEP.stream())
+                    .forEach(name -> result.add(new Fixture(name, committed(name), true)));
+            return result;
+        }
+        try (Stream<Path> folders = Files.list(Path.of(generated))) {
+            for (Path folder : folders.sorted().toList()) {
+                if (Files.isRegularFile(folder.resolve("world/level.dat"))) {
+                    result.add(new Fixture("generated " + folder.getFileName(), folder.resolve("world"), false));
                 }
             }
-            if (result.size() == COMMITTED.size() + KEEP.size()) {
-                throw new IllegalStateException("no generated world with a level.dat in " + generated);
-            }
+        }
+        if (result.isEmpty()) {
+            throw new IllegalStateException("no generated world with a level.dat in " + generated);
         }
         return result;
     }

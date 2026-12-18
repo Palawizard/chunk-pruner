@@ -30,7 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class KeepShareMeasurementTest {
     static Stream<Fixture> worlds() throws Exception {
-        return FixtureWorlds.all().stream();
+        return FixtureWorlds.selected().stream();
     }
 
     @ParameterizedTest(name = "{0}")
