@@ -76,24 +76,24 @@ public final class ReferenceWorld {
     }
 
     /**
-     * Overworld chunks listed in its forced chunk file, as keys of {@link Chunk#key()}: the
-     * {@code Forced} array of {@code data/chunks.dat}, or the {@code chunk_pos} of each ticket in
-     * {@code data/minecraft/chunk_tickets.dat}, whichever the world has.
+     * Overworld chunks listed in its forced chunk file ({@code data/chunks.dat} or
+     * {@code data/minecraft/chunk_tickets.dat}), as keys of {@link Chunk#key()}: the {@code Forced}
+     * array, or the {@code chunk_pos} of each ticket, whichever the file has.
      */
     public Set<Long> forcedChunks() throws IOException {
         Set<Long> forced = new HashSet<>();
         Path legacy = overworld.resolve("data/chunks.dat");
         Path tickets = overworld.resolve("data/minecraft/chunk_tickets.dat");
-        if (Files.isRegularFile(legacy)) {
-            Map<String, Object> data = ReferenceNbt.compound(readGzip(legacy), "data");
+        for (Path file : List.of(legacy, tickets)) {
+            if (!Files.isRegularFile(file)) {
+                continue;
+            }
+            Map<String, Object> data = ReferenceNbt.compound(readGzip(file), "data");
             if (data.get("Forced") instanceof long[] chunks) {
                 for (long packed : chunks) {
                     forced.add(key((int) packed, (int) (packed >>> 32)));
                 }
             }
-        }
-        if (Files.isRegularFile(tickets)) {
-            Map<String, Object> data = ReferenceNbt.compound(readGzip(tickets), "data");
             if (data.get("tickets") instanceof List<?> list) {
                 for (Object t : list) {
                     int[] pos = (int[]) ((Map<?, ?>) t).get("chunk_pos");

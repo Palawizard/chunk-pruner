@@ -16,19 +16,24 @@ import java.util.zip.GZIPInputStream;
  * decompiled sources and in files the game wrote:
  *
  * <ul>
- *   <li>Before data version 4772 (1.20.1, 1.21.1): {@code <dimension>/data/chunks.dat}, written by
- *       {@code ForcedChunksSavedData}, with the chunks of {@code /forceload} in the long array
+ *   <li>1.20.1 and 1.21.1, in {@code <dimension>/data/chunks.dat}, written by
+ *       {@code ForcedChunksSavedData}: the chunks of {@code /forceload} in the long array
  *       {@code data.Forced}. Forge and NeoForge add the chunks forced by mods in
  *       {@code data.ForgeForced} and {@code data.ModForced}: lists of owners, each with a list of
  *       entries holding a {@code Chunk} long.
- *   <li>From data version 4772 (26.1.2 to 26.3): {@code <dimension>/data/minecraft/chunk_tickets.dat},
- *       written by {@code TicketStorage}, with every saved ticket in {@code data.tickets}: a
- *       {@code chunk_pos} int array of two and a {@code type} such as {@code minecraft:forced}.
- *       NeoForge adds {@code data.neo_ticket_data} ({@code ForcedChunkManager.OwnedChunks}): a list
- *       of controllers, each with {@code block_chunks} and {@code entity_chunks}, whose
- *       {@code tickets} hold the chunks in the long lists {@code normal} and
- *       {@code natural_spawning}.
+ *   <li>1.21.11 to 26.3, written by {@code TicketStorage}: every saved ticket in
+ *       {@code data.tickets}, with a {@code chunk_pos} int array of two and a {@code type} such as
+ *       {@code minecraft:forced}. NeoForge adds {@code data.neo_ticket_data}
+ *       ({@code ForcedChunkManager.OwnedChunks}): a list of controllers, each with
+ *       {@code block_chunks} and {@code entity_chunks}, whose {@code tickets} hold the chunks in the
+ *       long lists {@code normal} and {@code natural_spawning}. The file is still
+ *       {@code data/chunks.dat} on 1.21.11, and {@code data/minecraft/chunk_tickets.dat} from data
+ *       version 4772 (26.1.2 to 26.3).
  * </ul>
+ *
+ * <p>The folder layout gives the file, and the keys in it give the content: the game converts an
+ * older {@code chunks.dat} only when it saves it again, so the data version does not tell which of
+ * the two it holds.
  *
  * <p>Chunk positions are packed as in {@code ChunkPos.pack}: x in the low 32 bits, z in the high
  * ones. When the file cannot be read, or holds data this version does not know, the forced chunks
@@ -36,8 +41,8 @@ import java.util.zip.GZIPInputStream;
  */
 public final class ForcedChunks {
     private static final String DATA = "data";
-    private static final Set<String> LEGACY_KEYS = Set.of("Forced", "ForgeForced", "ModForced");
-    private static final Set<String> TICKET_KEYS = Set.of("tickets", "neo_ticket_data");
+    private static final Set<String> KNOWN_KEYS =
+            Set.of("Forced", "ForgeForced", "ModForced", "tickets", "neo_ticket_data");
 
     private final Set<Long> chunks;
     private final String unknownReason;
@@ -74,22 +79,18 @@ public final class ForcedChunks {
             return unknown(file.getFileName() + " has no data compound");
         }
         Set<Long> found = new HashSet<>();
-        Set<String> known = layout == WorldLayout.LEGACY ? LEGACY_KEYS : TICKET_KEYS;
         for (Object key : map.keySet()) {
-            if (!known.contains(key)) {
+            if (!KNOWN_KEYS.contains(key)) {
                 return unknown(file.getFileName() + " has data this version does not read (" + key + ")");
             }
         }
-        if (layout == WorldLayout.LEGACY) {
-            if (map.get("Forced") instanceof long[] forced) {
-                for (long chunk : forced) {
-                    found.add(chunk);
-                }
+        if (map.get("Forced") instanceof long[] forced) {
+            for (long chunk : forced) {
+                found.add(chunk);
             }
-            collectChunkLongs(map.get("ForgeForced"), found);
-            collectChunkLongs(map.get("ModForced"), found);
-            return new ForcedChunks(Set.copyOf(found), null);
         }
+        collectChunkLongs(map.get("ForgeForced"), found);
+        collectChunkLongs(map.get("ModForced"), found);
         if (map.containsKey("neo_ticket_data") && !collectTicketSets(map.get("neo_ticket_data"), found)) {
             return unknown(file.getFileName() + " has a neo_ticket_data entry this version does not read");
         }

@@ -19,8 +19,9 @@ import java.util.Set;
  * Reads the fields the rules need from one chunk: from a {@code region/} entry {@code xPos},
  * {@code zPos}, {@code InhabitedTime}, {@code Status} and the {@code structures} compound with
  * {@code starts} and {@code References}; from an {@code entities/} entry {@code Position} and the
- * {@code Entities} list. The keys are the same on 1.20.1, 1.21.1 and from 26.1.2 to 26.3. The whole payload is
- * decoded to its end, so a checksum or format error anywhere in it makes the chunk unreadable.
+ * {@code Entities} list. The keys are the same on 1.20.1, 1.21.1 and from 1.21.11 to 26.3. The
+ * whole payload is decoded to its end, so a checksum or format error anywhere in it makes the chunk
+ * unreadable.
  */
 public final class ChunkReader {
     static final int EXTERNAL_FLAG = 0x80;

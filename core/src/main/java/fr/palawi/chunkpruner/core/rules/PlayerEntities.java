@@ -9,7 +9,7 @@ import java.util.UUID;
  * K5: tells whether the entities of one chunk hold one that a player cares about, one that is
  * persistent, or one of a type a player places or builds, whoever placed it there (SPEC section
  * 2, ADR-CP-009). The keys and entity ids were checked in the decompiled sources of 1.20.1,
- * 1.21.1, 26.1.2, 26.2 and 26.3 (ARCHITECTURE, Entities).
+ * 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3 (ARCHITECTURE, Entities).
  */
 public final class PlayerEntities {
     private static final String MC = "minecraft:";
