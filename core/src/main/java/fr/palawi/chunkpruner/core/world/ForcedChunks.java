@@ -21,7 +21,7 @@ import java.util.zip.GZIPInputStream;
  *       {@code data.Forced}. Forge and NeoForge add the chunks forced by mods in
  *       {@code data.ForgeForced} and {@code data.ModForced}: lists of owners, each with a list of
  *       entries holding a {@code Chunk} long.
- *   <li>From data version 4772 (26.2, 26.3): {@code <dimension>/data/minecraft/chunk_tickets.dat},
+ *   <li>From data version 4772 (26.1.2 to 26.3): {@code <dimension>/data/minecraft/chunk_tickets.dat},
  *       written by {@code TicketStorage}, with every saved ticket in {@code data.tickets}: a
  *       {@code chunk_pos} int array of two and a {@code type} such as {@code minecraft:forced}.
  *       NeoForge adds {@code data.neo_ticket_data} ({@code ForcedChunkManager.OwnedChunks}): a list
