@@ -28,7 +28,7 @@ The engine is plain Java, so it behaves the same on every band, can be tested ag
 
 ## Anvil format (in the core)
 
-This section and the two after it were checked for 26.2 on 2026-12-17, by comparing its decompiled sources with those of 26.3 and on the files its vanilla server wrote for the fixture worlds.
+This section and the two after it were checked for 26.2 on 2026-12-17, by comparing its decompiled sources with those of 26.3 and on the files its vanilla server wrote for the fixture worlds, and for 26.1.2 on 2026-12-18 in the same way, against 26.2.
 
 For 1.20.1, 1.21.1 and 26.3, this section was checked on 2026-11-16 in the decompiled sources (`RegionFile`, `RegionFileVersion`) and on the files their vanilla servers wrote for the fixture worlds:
 
@@ -36,11 +36,11 @@ For 1.20.1, 1.21.1 and 26.3, this section was checked on 2026-11-16 in the decom
 - A chunk payload is a 4-byte big-endian length (the data plus the type byte), a 1-byte compression type, then the data. The root of the data is a named compound (type 10, empty name), as written by `NbtIo.writeUnnamedTag`.
 - Bit `0x80` in the type byte means the data is in `c.<chunkX>.<chunkZ>.mcc` next to the region file, with the compression id in the low 7 bits. The game does this when a chunk needs 256 sectors (1 MiB) or more; the entry then has one sector with a 5-byte stub (length 1, type id plus `0x80`). The `.mcc` file holds the compressed data without the 5-byte header. That file is pruned with the chunk. If it is missing, the chunk is kept under K7.
 - The writer rebuilds a region by copying the raw sectors of kept chunks byte for byte, one chunk after the other in the order of their location entries, and only rebuilds the location table (timestamps are kept). It closes the old file before it moves the new one over it or deletes it. Kept chunks are never decompressed or recompressed. A region whose file, or whose `entities/` or `poi/` counterpart, has an entry outside the file or a truncated header is not rewritten: its chunks are kept under K7.
-- LZ4 uses `net.jpountz.lz4.LZ4BlockInputStream`, found by reflection: Minecraft bundles lz4-java from 1.20.5 (`org.lz4:lz4-java` 1.8.0 on 1.21.1, `at.yawk.lz4:lz4-java` 1.10.1 on 26.2 and 26.3, same package). The command line tool finds it only when it is on the class path. Without it, LZ4 chunks count as unreadable and are kept.
+- LZ4 uses `net.jpountz.lz4.LZ4BlockInputStream`, found by reflection: Minecraft bundles lz4-java from 1.20.5 (`org.lz4:lz4-java` 1.8.0 on 1.21.1, `at.yawk.lz4:lz4-java` 1.10.1 from 26.1.2, same package). The command line tool finds it only when it is on the class path. Without it, LZ4 chunks count as unreadable and are kept.
 
 Compression ids, from `RegionFileVersion`:
 
-| Id | Meaning | 1.20.1 | 1.21.1 | 26.2 and 26.3 |
+| Id | Meaning | 1.20.1 | 1.21.1 | 26.1.2 to 26.3 |
 |---|---|---|---|---|
 | 1 | gzip | yes | yes | yes |
 | 2 | zlib (default, `deflate`) | yes | yes | yes |
@@ -50,7 +50,7 @@ Compression ids, from `RegionFileVersion`:
 
 Any other id is unknown to the game and to the engine (K7).
 
-Chunk keys read by the engine, the same on every version (`ChunkSerializer` on 1.20.1 and 1.21.1, `SerializableChunkData` on 26.2 and 26.3): `xPos` and `zPos` (int, checked against the entry's position), `InhabitedTime` (long), `Status` (string such as `minecraft:full`), and the `structures` compound (K4, below). Section palettes are compounds with `Name` on 1.20.1 and 1.21.1 and plain strings on 26.2 and 26.3 (the engine does not read them; the test reader does).
+Chunk keys read by the engine, the same on every version (`ChunkSerializer` on 1.20.1 and 1.21.1, `SerializableChunkData` from 26.1.2): `xPos` and `zPos` (int, checked against the entry's position), `InhabitedTime` (long), `Status` (string such as `minecraft:full`), and the `structures` compound (K4, below). Section palettes are compounds with `Name` on 1.20.1 and 1.21.1 and plain strings from 26.1.2 (the engine does not read them; the test reader does).
 
 An `entities/` entry (`EntityStorage`, same keys on every version) holds `Position` (int array of two, checked against the entry's position), `Entities` (a list of entity compounds, each with its `Passengers` inside it) and `DataVersion`.
 
@@ -58,7 +58,7 @@ An `entities/` entry (`EntityStorage`, same keys on every version) holds `Positi
 
 Checked on 2026-11-16 in the decompiled sources (`DimensionType.getStorageFolder`, `LevelResource`, `PrimaryLevelData`, `ServerPlayer`, the 26.3 file fixes) and in the fixture worlds:
 
-| | 1.20.1 and 1.21.1 | 26.2 and 26.3 |
+| | 1.20.1 and 1.21.1 | 26.1.2 to 26.3 |
 |---|---|---|
 | Dimension folders | overworld at the world root, `DIM-1`, `DIM1`, others in `dimensions/<namespace>/<path>/` | every dimension in `dimensions/<namespace>/<path>/` |
 | Storages in a dimension folder | `region/`, `entities/`, `poi/` | same |
@@ -67,9 +67,9 @@ Checked on 2026-11-16 in the decompiled sources (`DimensionType.getStorageFolder
 | Host player | `Data.Player` in `level.dat` (singleplayer) | moved to `players/data/`, `level.dat` keeps `singleplayer_uuid` |
 | Player last position | `Pos` (3 doubles; the vehicle's x and z when riding) and `Dimension` | same |
 | Player respawn | `SpawnX`, `SpawnY`, `SpawnZ`, `SpawnDimension` (overworld when absent), `SpawnForced` | `respawn` with `dimension`, `pos` (int array), `yaw`, `pitch`, `forced` |
-| Data version written | 3465 (1.20.1), 3955 (1.21.1) | 4903 (26.2), 5023 (26.3) |
+| Data version written | 3465 (1.20.1), 3955 (1.21.1) | 4790 (26.1.2), 4903 (26.2), 5023 (26.3) |
 
-The layout of 26.2 and 26.3 comes with data version 4772 (a 26.1 snapshot): `DimensionStorageFileFix` and `PlayerStorageFileFix` move the folders before the game loads an older world, and `LevelDatToSavedDataFileFix` moves the host player out of `level.dat`. The engine picks the layout from `Data.DataVersion` in `level.dat`: 4772 or later uses the right column. It reads both kinds of spawn and respawn keys, whichever the file has.
+The layout of 26.1.2 to 26.3 comes with data version 4772 (a 26.1 snapshot): `DimensionStorageFileFix` and `PlayerStorageFileFix` move the folders before the game loads an older world, and `LevelDatToSavedDataFileFix` moves the host player out of `level.dat`. The engine picks the layout from `Data.DataVersion` in `level.dat`: 4772 or later uses the right column. It reads both kinds of spawn and respawn keys, whichever the file has.
 
 `session.lock` is taken by `DirectoryLock`: the game writes a snowman character to the file and holds an exclusive `FileChannel.tryLock()` on it while the world is open, on every version.
 
@@ -79,13 +79,13 @@ Checked on 2026-11-16 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (Moja
 
 Forced chunks (K3), one file per dimension folder, gzip NBT with the saved data in `data` and a `DataVersion` next to it:
 
-| | 1.20.1 and 1.21.1 | 26.2 and 26.3 |
+| | 1.20.1 and 1.21.1 | 26.1.2 to 26.3 |
 |---|---|---|
 | File | `data/chunks.dat` (`ForcedChunksSavedData`) | `data/minecraft/chunk_tickets.dat` (`TicketStorage`; `DimensionStorageFileFix` moves `chunks.dat` there) |
 | Vanilla content | `Forced`: long array of packed chunk positions | `tickets`: list of `{chunk_pos: [x, z], type, level, ticks_left}`; only ticket types with the persist flag are saved (`minecraft:forced` from `/forceload`, `minecraft:portal`) |
 | Loader content | Forge `ForgeForced` and Forge and NeoForge `ModForced`: lists of owners (`Mod` or `Controller`), each with a list of entries holding a `Chunk` long | NeoForge `neo_ticket_data` (`ForcedChunkManager.OwnedChunks`, written only when a mod forces chunks): a list of `{controller, block_chunks: [{position, tickets}], entity_chunks: [{uuid, tickets}]}`, where `tickets` is `{normal, natural_spawning}`, two long arrays of packed chunk positions |
 
-Packed positions follow `ChunkPos.pack`: x in the low 32 bits, z in the high ones. The engine keeps every chunk of `Forced`, of a `Chunk` long under `ForgeForced` or `ModForced`, of every saved ticket, whatever its type, and of the `normal` and `natural_spawning` lists of `neo_ticket_data`. The NeoForge layout comes from its sources (`neoforge-26.2.0.95-sources.jar` and `neoforge-26.3.0.102-sources.jar`, the same) and is tested on the real 26.3 file with such an entry added, not on a file NeoForge wrote. When the file cannot be read, holds any other key in `data`, or a `neo_ticket_data` of another shape, every chunk of the dimension counts as forced and the report warns (`forced-chunks-unknown`).
+Packed positions follow `ChunkPos.pack`: x in the low 32 bits, z in the high ones. The engine keeps every chunk of `Forced`, of a `Chunk` long under `ForgeForced` or `ModForced`, of every saved ticket, whatever its type, and of the `normal` and `natural_spawning` lists of `neo_ticket_data`. The NeoForge layout comes from its sources (`neoforge-26.1.2.130-sources.jar`, `neoforge-26.2.0.95-sources.jar` and `neoforge-26.3.0.102-sources.jar`, the same) and is tested on the real 26.3 file with such an entry added, not on a file NeoForge wrote. When the file cannot be read, holds any other key in `data`, or a `neo_ticket_data` of another shape, every chunk of the dimension counts as forced and the report warns (`forced-chunks-unknown`).
 
 Structures (K4), in the chunk's `structures` compound, the same on every version:
 
@@ -96,7 +96,7 @@ The structure graph stores, per dimension, the start ids of each chunk and its r
 
 Entities (K5):
 
-| Key | 1.20.1 | 1.21.1 | 26.2 and 26.3 |
+| Key | 1.20.1 | 1.21.1 | 26.1.2 to 26.3 |
 |---|---|---|---|
 | Custom name | `CustomName`, a JSON string | `CustomName`, a JSON string | `CustomName`, a text component (a plain string for plain text) |
 | Owner (`TamableAnimal`, `AbstractHorse`) | `Owner`, UUID as int array of four | same | same (`EntityReference`) |
@@ -105,7 +105,7 @@ Entities (K5):
 | Other marks | `Trusted` (fox), `Brain.memories."minecraft:liked_player"` (allay), `FromBucket` (fish, axolotl), `PlayerCreated` (iron golem) | same | same |
 | Boat ids | `boat`, `chest_boat` | same | one per wood (`oak_boat`, `oak_chest_boat`, ...), `bamboo_raft`, `bamboo_chest_raft` |
 
-`Owner` also exists on projectiles, items, area effect clouds and evoker fangs, where it is not a tamer; only an `Owner` next to `Health` (written by every `LivingEntity`) counts. World generation also places entities that K5 keeps (SPEC section 2, ADR-CP-009), from the structure code (`SwampHutPiece`, `OceanMonumentPieces`, `OceanRuinPieces`, `WoodlandMansionPieces`, the elytra item frame of `EndCityPieces`, `MineshaftPieces`, `EndSpikeFeature`/`SpikeFeature`) and from the entities of the structure templates in the server JAR (`data/minecraft/structures/` on 1.20.1, `structure/` from 1.21): the same entities on 1.20.1 and 1.21.1, plus the zombie nautilus ridden by ocean ruin drowned on 26.2 and 26.3, and the cushions of abandoned camps on 26.3. The shulkers of end cities are not persistent and keep no chunk. Their chunks are kept like the others. The only leash vanilla adds without a player is the wandering trader's to its llamas (`WanderingTraderSpawner`), which K5 leaves out.
+`Owner` also exists on projectiles, items, area effect clouds and evoker fangs, where it is not a tamer; only an `Owner` next to `Health` (written by every `LivingEntity`) counts. World generation also places entities that K5 keeps (SPEC section 2, ADR-CP-009), from the structure code (`SwampHutPiece`, `OceanMonumentPieces`, `OceanRuinPieces`, `WoodlandMansionPieces`, the elytra item frame of `EndCityPieces`, `MineshaftPieces`, `EndSpikeFeature`/`SpikeFeature`) and from the entities of the structure templates in the server JAR (`data/minecraft/structures/` on 1.20.1, `structure/` from 1.21): the same entities on 1.20.1 and 1.21.1, plus the zombie nautilus ridden by ocean ruin drowned from 26.1.2, and the cushions of abandoned camps on 26.3. The shulkers of end cities are not persistent and keep no chunk. Their chunks are kept like the others. The only leash vanilla adds without a player is the wandering trader's to its llamas (`WanderingTraderSpawner`), which K5 leaves out.
 
 ## NBT reader
 
@@ -127,19 +127,19 @@ When `journal.json` exists, `Engine.run` finishes that run instead of starting o
 
 ## Hook points
 
-Checked on 2026-11-26 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (Mojang names, Loom `genSources`) and on the eight Tier A bands with the production-JAR smoke test, then for 26.2 in the same two ways on 2026-12-17:
+Checked on 2026-11-26 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (Mojang names, Loom `genSources`) and on the eight Tier A bands with the production-JAR smoke test, then in the same two ways for 26.2 on 2026-12-17 and for 26.1.2 on 2026-12-18:
 
 | Concern | Location | Notes |
 |---|---|---|
 | E1: run before levels load | A mixin at the head of `MinecraftServer.loadLevel()` (`versions/shared/java/.../mixin/MinecraftServerMixin`), the same method on every version and loader. Dedicated servers call it from `DedicatedServer.initServer`, integrated servers from `IntegratedServer.initServer`, after the world storage is open and before `createLevels` and `prepareLevels`. The smoke test only starts dedicated servers: the integrated server path is read from the sources, not run in game yet | No level exists yet and no chunk was read. The server already holds the world's `session.lock` (its `LevelStorageAccess`), so the engine runs with `takeSessionLock` false (ADR-CP-008). |
-| Commands | A mixin at the end of the `Commands` constructor registers `/chunkpruner` on its dispatcher (`CommandsMixin`), as Player Data Rescue does: Fabric has no command event without Fabric API, and Forge and NeoForge fire theirs from the same constructor | Permission level 4: `CommandSourceStack.hasPermission(4)` on 1.20.1 and 1.21.1, `Commands.LEVEL_OWNERS` on 26.2 and 26.3 (`versions/common-<minecraft>/java/.../mc/Game`). |
+| Commands | A mixin at the end of the `Commands` constructor registers `/chunkpruner` on its dispatcher (`CommandsMixin`), as Player Data Rescue does: Fabric has no command event without Fabric API, and Forge and NeoForge fire theirs from the same constructor | Permission level 4: `CommandSourceStack.hasPermission(4)` on 1.20.1 and 1.21.1, `Commands.LEVEL_OWNERS` from 26.1.2 (`versions/common-<minecraft>/java/.../mc/Game`). |
 | World folder | `MinecraftServer.getWorldPath(LevelResource.ROOT)` in E1 and the commands, `LevelStorageAccess.getLevelPath(LevelResource.ROOT)` in E2 | Dimension folders come from the core's documented layout, as in E3. |
 | Config file | `config/chunkpruner.json` in the loader's config folder: `FabricLoader.getConfigDir()`, Forge and NeoForge `FMLPaths.CONFIGDIR` | Written with the defaults when it does not exist. |
 | Forced chunks (K3) | Read from the files in the core (Keep rule data per version) | In E1 the levels are not loaded yet, so the file on disk is all there is. |
 | Player positions (K2) | The player files and, before 26.1, the host player in `level.dat` (see World data per version) | Read with the core NBT reader (gzip). |
-| Edit World button (E2) | A client mixin on `EditWorldScreen` (`versions/common-<minecraft>/java/.../mixin/EditWorldScreenMixin`): on 1.21.1, 26.2 and 26.3, where the constructor builds a vertical layout that already fills a 240 pixel high window, the button takes the place of the empty spacer above the Save and Cancel row (a `ModifyArg` on the layout's `addChild`); on 1.20.1, whose buttons are placed in `init` every 24 pixels, at the end of `init`, in the free row between Optimize World and Save and Cancel. Either way the screen keeps its height | The mixin is in the `client` list of `chunkpruner.mixins.json`, which no loader applies on a dedicated server, and the screen classes (`.../client/PrunerScreen`) are only reached from it, so a dedicated server never loads a client class. The texts are translation keys with the English of `assets/chunkpruner/lang/en_us.json` as their fallback (`.../client/Texts`): Fabric without Fabric API loads no mod resources, so the game never reads that file there. Messages from the engine (errors, a resumed run's recorded summary) are shown as they are, in English (SPEC section 8). What the screen offers and says (Prune only after a dry run finished there, a failed world backup stopping the prune, a run that finishes an interrupted prune) is decided in the core by `ScreenFlow`, shared by every version. The run happens on a daemon thread of its own (`BackgroundRun` in the core, started by `SingleplayerRun`), so the screen keeps drawing and reads the run's state every tick: the run ends done or failed whatever it throws, and a run whose last step failed (the schedule or the retention) is done, with that problem shown after its result. During a prune the screen draws a progress bar from the number of regions the engine announces (`RunListener.regionsToRewrite`). |
+| Edit World button (E2) | A client mixin on `EditWorldScreen` (`versions/common-<minecraft>/java/.../mixin/EditWorldScreenMixin`): on 1.21.1 and from 26.1.2, where the constructor builds a vertical layout that already fills a 240 pixel high window, the button takes the place of the empty spacer above the Save and Cancel row (a `ModifyArg` on the layout's `addChild`); on 1.20.1, whose buttons are placed in `init` every 24 pixels, at the end of `init`, in the free row between Optimize World and Save and Cancel. Either way the screen keeps its height | The mixin is in the `client` list of `chunkpruner.mixins.json`, which no loader applies on a dedicated server, and the screen classes (`.../client/PrunerScreen`) are only reached from it, so a dedicated server never loads a client class. The texts are translation keys with the English of `assets/chunkpruner/lang/en_us.json` as their fallback (`.../client/Texts`): Fabric without Fabric API loads no mod resources, so the game never reads that file there. Messages from the engine (errors, a resumed run's recorded summary) are shown as they are, in English (SPEC section 8). What the screen offers and says (Prune only after a dry run finished there, a failed world backup stopping the prune, a run that finishes an interrupted prune) is decided in the core by `ScreenFlow`, shared by every version. The run happens on a daemon thread of its own (`BackgroundRun` in the core, started by `SingleplayerRun`), so the screen keeps drawing and reads the run's state every tick: the run ends done or failed whatever it throws, and a run whose last step failed (the schedule or the retention) is done, with that problem shown after its result. During a prune the screen draws a progress bar from the number of regions the engine announces (`RunListener.regionsToRewrite`). |
 
-Code shared by the bands sits in `versions/shared/java` (every band) and `versions/common-<minecraft>/java` (every loader of one Minecraft version); each band compiles both with the core. A band whose code is the same as another version's names that version in `common_version` of its `gradle.properties`: the 26.2 bands compile `common-26.3`. The mixins are listed in `chunkpruner.mixins.json` of each band (Fabric `mixins` in `fabric.mod.json`, Forge `MixinConfigs` in the manifest, NeoForge `[[mixins]]`). Forge 1.20.1 runs with SRG names and gets a refmap from the mixin annotation processor; the Forge 1.21.1 JAR is not reobfuscated, since Forge 52 runs with the Mojang names.
+Code shared by the bands sits in `versions/shared/java` (every band) and `versions/common-<minecraft>/java` (every loader of one Minecraft version); each band compiles both with the core. A band whose code is the same as another version's names that version in `common_version` of its `gradle.properties`: the 26.2 bands compile `common-26.3`. The 26.1.2 bands have their own, `common-26.1.2`: the same classes, with `setScreen` called on `Minecraft` instead of `Minecraft.gui`. The mixins are listed in `chunkpruner.mixins.json` of each band (Fabric `mixins` in `fabric.mod.json`, Forge `MixinConfigs` in the manifest, NeoForge `[[mixins]]`). Forge 1.20.1 runs with SRG names and gets a refmap from the mixin annotation processor; the Forge 1.21.1 JAR is not reobfuscated, since Forge 52 runs with the Mojang names.
 
 At startup (E1) the order is: an unfinished run when `chunkpruner/journal.json` exists, otherwise the schedule in `chunkpruner/schedule.json`, otherwise auto-prune when it is on and `autoPrune.intervalDays` have passed since `chunkpruner/auto-prune.json`. A world without `level.dat` has nothing due. A new singleplayer world already has one when its integrated server starts (the client saves it first, read in the 1.20.1 and 26.3 sources), so with auto-prune on, its first load runs auto-prune on a world with no chunk yet. One run per startup. `StartupRun.atStartup` decides and runs it in the core, and `StartupHook` only logs the outcome, so the core tests cover every case on fixture worlds:
 

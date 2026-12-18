@@ -6,7 +6,7 @@ All notable changes to Chunk Pruner are listed here. The format follows [Keep a 
 
 ### Added
 
-- Minecraft 26.2, on Forge, Fabric and NeoForge.
+- Minecraft 26.1.2 and 26.2, on Forge, Fabric and NeoForge.
 
 ## [0.1.1] - 2026-12-16
 
