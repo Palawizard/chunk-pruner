@@ -43,6 +43,8 @@ public final class ForcedChunks {
     private static final String DATA = "data";
     private static final Set<String> KNOWN_KEYS =
             Set.of("Forced", "ForgeForced", "ModForced", "tickets", "neo_ticket_data");
+    private static final Set<String> CONTROLLER_KEYS = Set.of("controller", "block_chunks", "entity_chunks");
+    private static final Set<String> TICKET_SETS = Set.of("normal", "natural_spawning");
 
     private final Set<Long> chunks;
     private final String unknownReason;
@@ -131,13 +133,16 @@ public final class ForcedChunks {
         return true;
     }
 
-    /** The chunks of every {@code normal} and {@code natural_spawning} list; false on any other shape. */
+    /**
+     * The chunks of every {@code normal} and {@code natural_spawning} list; false on any other shape.
+     * NeoForge leaves out an empty list, so a missing one is read as empty.
+     */
     private static boolean collectTicketSets(Object value, Set<Long> found) {
         if (!(value instanceof List<?> controllers)) {
             return false;
         }
         for (Object controller : controllers) {
-            if (!(controller instanceof Map<?, ?> owned)) {
+            if (!(controller instanceof Map<?, ?> owned) || !CONTROLLER_KEYS.containsAll(owned.keySet())) {
                 return false;
             }
             for (String kind : List.of("block_chunks", "entity_chunks")) {
@@ -149,10 +154,11 @@ public final class ForcedChunks {
                     return false;
                 }
                 for (Object entry : list) {
-                    if (!(entry instanceof Map<?, ?> e) || !(e.get("tickets") instanceof Map<?, ?> tickets)) {
+                    if (!(entry instanceof Map<?, ?> e) || !(e.get("tickets") instanceof Map<?, ?> tickets)
+                            || !TICKET_SETS.containsAll(tickets.keySet())) {
                         return false;
                     }
-                    for (String set : List.of("normal", "natural_spawning")) {
+                    for (String set : TICKET_SETS) {
                         if (!addLongs(tickets.get(set), found)) {
                             return false;
                         }
