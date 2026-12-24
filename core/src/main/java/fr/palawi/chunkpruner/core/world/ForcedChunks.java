@@ -44,6 +44,7 @@ public final class ForcedChunks {
     private static final Set<String> KNOWN_KEYS =
             Set.of("Forced", "ForgeForced", "ModForced", "tickets", "neo_ticket_data");
     private static final Set<String> CONTROLLER_KEYS = Set.of("controller", "block_chunks", "entity_chunks");
+    private static final Set<String> TICKET_ENTRY_KEYS = Set.of("position", "uuid", "tickets");
     private static final Set<String> TICKET_SETS = Set.of("normal", "natural_spawning");
 
     private final Set<Long> chunks;
@@ -155,6 +156,7 @@ public final class ForcedChunks {
                 }
                 for (Object entry : list) {
                     if (!(entry instanceof Map<?, ?> e)
+                            || !TICKET_ENTRY_KEYS.containsAll(e.keySet())
                             || !(e.get("tickets") instanceof Map<?, ?> tickets)
                             || !TICKET_SETS.containsAll(tickets.keySet())) {
                         return false;

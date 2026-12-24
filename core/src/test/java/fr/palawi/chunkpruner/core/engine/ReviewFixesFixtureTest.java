@@ -182,7 +182,8 @@ class ReviewFixesFixtureTest {
                         "text",
                         List.of(Map.of("entity_chunks", List.of(Map.of("uuid", new int[] {1, 2, 3, 4})))),
                         List.of(Map.of("controller", "examplemod:loader", "chunks", chunk)),
-                        List.of(Map.of("block_chunks", List.of(Map.of("tickets", Map.of("other", chunk)))))));
+                        List.of(Map.of("block_chunks", List.of(Map.of("tickets", Map.of("other", chunk))))),
+                        List.of(Map.of("block_chunks", List.of(Map.of("tickets", Map.of(), "chunks", chunk))))));
         for (Map.Entry<String, List<Object>> shape : shapes.entrySet()) {
             for (Object value : shape.getValue()) {
                 ForcedChunks forced = forcedWith("1.21.11-keep", WorldLayout.LEGACY, shape.getKey(), value);
