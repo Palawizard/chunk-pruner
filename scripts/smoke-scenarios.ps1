@@ -6,7 +6,7 @@
 #      S10: with a dry run scheduled and no dry-run report yet, `schedule prune` is refused.
 #   2. The scheduled dry run runs at startup, before the levels load; `schedule prune` is accepted.
 #   3. The scheduled prune runs at startup, with a backup; the world then loads without region
-#      errors, and its report gives the mod version. S12: from 1.21.1 the server writes LZ4
+#      errors, and its report gives the mod version. S12: from 1.20.5 the server writes LZ4
 #      regions, and the prune reads them.
 #   4. Auto-prune, turned on in the config, runs a dry run at startup and records it.
 #   5. A world whose unfinished run cannot be finished does not load, and no file of it changes.
@@ -14,8 +14,8 @@
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
 
 function Test-SmokeLz4 {
-    # region-file-compression exists from 1.20.5 (S12).
-    return $Minecraft -ne '1.20.1'
+    # region-file-compression exists from 1.20.5, data pack format 41 (S12).
+    return (Get-FixtureVersion $Minecraft).DataPack -ge 41
 }
 
 function Get-SmokeServerProperties {
@@ -28,15 +28,12 @@ function Install-SmokePermissionPack {
     # Two functions the game parses at function-permission-level 3 when the world loads: one with a
     # level 2 command, one with /chunkpruner, which must not load.
     $pack = Join-Path (Get-SmokeWorld) 'datapacks/chunkpruner-smoke'
-    $meta = switch ($Minecraft) {
-        '1.20.1' { '{"pack": {"pack_format": 15, "description": "Chunk Pruner smoke"}}' }
-        '1.21.1' { '{"pack": {"pack_format": 48, "description": "Chunk Pruner smoke"}}' }
-        '1.21.11' { '{"pack": {"min_format": [94, 1], "max_format": [94, 1], "description": "Chunk Pruner smoke"}}' }
-        '26.1.2' { '{"pack": {"min_format": 101, "max_format": 101, "description": "Chunk Pruner smoke"}}' }
-        '26.2' { '{"pack": {"min_format": 107, "max_format": 107, "description": "Chunk Pruner smoke"}}' }
-        default { '{"pack": {"min_format": 121, "max_format": 121, "description": "Chunk Pruner smoke"}}' }
-    }
-    $folder = if ($Minecraft -eq '1.20.1') { 'functions' } else { 'function' }
+    $format = (Get-FixtureVersion $Minecraft).DataPack
+    # min_format and max_format replaced pack_format after data format 81 (1.21.8).
+    $formats = if ($format -le 81) { "`"pack_format`": $format" } else { "`"min_format`": $format, `"max_format`": $format" }
+    $meta = "{`"pack`": {$formats, `"description`": `"Chunk Pruner smoke`"}}"
+    # 1.21 (data format 48) renamed the functions folder.
+    $folder = if ($format -lt 48) { 'functions' } else { 'function' }
     $functions = Join-Path $pack "data/chunkpruner_smoke/$folder"
     New-Item -ItemType Directory -Path $functions -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $pack 'pack.mcmeta') -Value $meta -Encoding ascii
@@ -178,6 +175,8 @@ function Invoke-SmokeScenarios {
     param([string]$JavaExe, [string[]]$LaunchArgs)
 
     Invoke-Server -JavaExe $JavaExe -LaunchArgs $LaunchArgs -Boot 'boot 1: S9 and S10' -WhileRunning {
+        # A NeoForge version brings its own Minecraft: only the log says which one really runs.
+        if ((Get-ServerLog) -notmatch "Starting minecraft server version $([regex]::Escape($Minecraft))\s") { throw "The server that started is not Minecraft $Minecraft." }
         Invoke-SmokeJoin -JavaExe $JavaExe
         Invoke-SmokeRcon -Command 'chunkpruner status' -Pattern 'Scheduled: nothing\.' | Out-Null
         Invoke-SmokeRcon -Command 'chunkpruner schedule dry-run' -Pattern 'A dry run will run at the next server startup' | Out-Null
