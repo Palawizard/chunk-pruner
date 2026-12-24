@@ -18,8 +18,7 @@ import net.minecraft.world.level.storage.LevelStorageSource;
 
 /**
  * Test tool for scripts/check-singleplayer-screen.ps1, the same on Fabric, Forge and NeoForge (each
- * loader's entry point only calls {@link #start}) and on 1.20.1, 1.21.1 and from 26.1.2 to 26.3 (through
- * {@link Game}). In the real client it works through four worlds the script prepared, in this
+ * loader's entry point only calls {@link #start}) and on every version (through {@link Game}). In the real client it works through four worlds the script prepared, in this
  * order, then closes the game:
  *
  * <ol>
