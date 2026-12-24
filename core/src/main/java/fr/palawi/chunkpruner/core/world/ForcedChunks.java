@@ -154,7 +154,8 @@ public final class ForcedChunks {
                     return false;
                 }
                 for (Object entry : list) {
-                    if (!(entry instanceof Map<?, ?> e) || !(e.get("tickets") instanceof Map<?, ?> tickets)
+                    if (!(entry instanceof Map<?, ?> e)
+                            || !(e.get("tickets") instanceof Map<?, ?> tickets)
                             || !TICKET_SETS.containsAll(tickets.keySet())) {
                         return false;
                     }
