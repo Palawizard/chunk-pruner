@@ -224,8 +224,9 @@ $installKey = switch ($Loader) {
     'neoforge' { "neoforge $LoaderVersion" }
 }
 $installed = if (Test-Path -LiteralPath $installedMarker) { (Get-Content -LiteralPath $installedMarker -Raw).Trim() } else { '' }
-if ($installed -and $installed -ne $installKey) {
-    Write-Host "  cached server is '$installed', the band wants '$installKey': reinstalling"
+# Files without the marker are what an interrupted installation left.
+if ($installed -ne $installKey -and (Get-ChildItem -LiteralPath $serverDir -Force)) {
+    Write-Host "  cached server is '$installed', this run wants '$installKey': reinstalling"
     Remove-Item -LiteralPath $serverDir -Recurse -Force
     New-Item -ItemType Directory -Path $serverDir -Force | Out-Null
     $installed = ''

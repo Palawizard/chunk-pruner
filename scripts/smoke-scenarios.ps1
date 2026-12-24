@@ -153,7 +153,7 @@ function Invoke-SmokeJoin {
     $bot = Start-JoinBotProcess -JavaExe $JavaExe -ClassDir 'join-bot' -WorkDir $serverDir -Port $ServerPort `
         -Protocol $settings.Protocol -Name 'S9Bot' -StaySeconds 600 -ViewDistance 4
     try {
-        Wait-ServerLog -ServerDir $serverDir -Process $script:serverProcess -Pattern 'S9Bot\[[^\]]*\] logged in' -Seconds 120 -Offset $offset
+        Wait-ServerLog -ServerDir $serverDir -Process $script:serverProcess -Pattern 'S9Bot\[[^\]]*\] logged in' -Seconds 120 -Offset $offset -Client $bot -ClientName 'S9Bot'
         Start-Sleep -Seconds 3
         Invoke-SmokeRcon -Command 'tp S9Bot 800 120 800' -Pattern 'Teleported' | Out-Null
         # The destination is new terrain: give the server up to 40 s to generate and load it.

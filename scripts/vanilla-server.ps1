@@ -148,12 +148,18 @@ function Get-ServerLogText {
 }
 
 function Wait-ServerLog {
-    param([string]$ServerDir, [System.Diagnostics.Process]$Process, [string]$Pattern, [int]$Seconds, [int]$Offset = 0)
+    # With a join client, its early end stops the wait and its own output gives the reason.
+    param([string]$ServerDir, [System.Diagnostics.Process]$Process, [string]$Pattern, [int]$Seconds, [int]$Offset = 0,
+        [System.Diagnostics.Process]$Client, [string]$ClientName, [string]$ClientDir = $ServerDir)
     $deadline = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) {
         $text = Get-ServerLogText $ServerDir
         if ($text.Length -gt $Offset -and $text.Substring($Offset) -match $Pattern) { return }
         if ($Process.HasExited) { throw "The server stopped while waiting for '$Pattern'." }
+        if ($Client -and $Client.HasExited) {
+            $clientErrors = Get-Content -LiteralPath (Join-Path $ClientDir "bot-$ClientName.err.log") -Raw -ErrorAction SilentlyContinue
+            throw "The join client $ClientName ended before the server logged '$Pattern': $(Get-JoinBotLog $ClientDir $ClientName) $clientErrors"
+        }
         Start-Sleep -Milliseconds 500
     }
     throw "The server log has no '$Pattern' after $Seconds s."

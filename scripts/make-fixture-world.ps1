@@ -110,7 +110,7 @@ try {
     $offset = (Get-ServerLogText $serverDir).Length
     $bot = Start-JoinBotProcess -JavaExe $javaExe -ClassDir 'join-bot' -WorkDir $serverDir -Port $ServerPort `
         -Protocol $settings.Protocol -Name $botName -StaySeconds 3600 -ViewDistance $ViewDistance
-    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern "$botName\[[^\]]*\] logged in" -Seconds 120 -Offset $offset
+    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern "$botName\[[^\]]*\] logged in" -Seconds 120 -Offset $offset -Client $bot -ClientName $botName
     $joinedAt = Get-Date
     Start-Sleep -Seconds 2
     if ((Get-JoinBotLog $serverDir $botName) -notmatch 'at (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)') {
