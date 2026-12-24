@@ -1,5 +1,5 @@
 # Scenarios of the production-JAR smoke test, dot-sourced by prod-smoke.ps1 after common.ps1 and
-# vanilla-server.ps1. They use its variables ($band, $BandId, $Loader, $modProps, $serverDir,
+# vanilla-server.ps1. They use its variables ($Minecraft, $BandId, $Loader, $modProps, $serverDir,
 # $ServerPort, $RconPort, $rconPassword, $TimeoutMinutes, $OnWindows) and run over five boots of
 # the same world:
 #   1. S9: the headless join client, a vanilla client without the mod, joins, travels and leaves.
@@ -15,7 +15,7 @@
 
 function Test-SmokeLz4 {
     # region-file-compression exists from 1.20.5 (S12).
-    return $band.compileTarget -ne '1.20.1'
+    return $Minecraft -ne '1.20.1'
 }
 
 function Get-SmokeServerProperties {
@@ -28,7 +28,7 @@ function Install-SmokePermissionPack {
     # Two functions the game parses at function-permission-level 3 when the world loads: one with a
     # level 2 command, one with /chunkpruner, which must not load.
     $pack = Join-Path (Get-SmokeWorld) 'datapacks/chunkpruner-smoke'
-    $meta = switch ($band.compileTarget) {
+    $meta = switch ($Minecraft) {
         '1.20.1' { '{"pack": {"pack_format": 15, "description": "Chunk Pruner smoke"}}' }
         '1.21.1' { '{"pack": {"pack_format": 48, "description": "Chunk Pruner smoke"}}' }
         '1.21.11' { '{"pack": {"min_format": [94, 1], "max_format": [94, 1], "description": "Chunk Pruner smoke"}}' }
@@ -36,7 +36,7 @@ function Install-SmokePermissionPack {
         '26.2' { '{"pack": {"min_format": 107, "max_format": 107, "description": "Chunk Pruner smoke"}}' }
         default { '{"pack": {"min_format": 121, "max_format": 121, "description": "Chunk Pruner smoke"}}' }
     }
-    $folder = if ($band.compileTarget -eq '1.20.1') { 'functions' } else { 'function' }
+    $folder = if ($Minecraft -eq '1.20.1') { 'functions' } else { 'function' }
     $functions = Join-Path $pack "data/chunkpruner_smoke/$folder"
     New-Item -ItemType Directory -Path $functions -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $pack 'pack.mcmeta') -Value $meta -Encoding ascii
@@ -150,7 +150,7 @@ function Invoke-SmokeJoin {
     # S9: a client without the mod joins, moves far away (the server generates a second area there)
     # and leaves.
     param([string]$JavaExe)
-    $settings = Get-FixtureVersion $band.compileTarget
+    $settings = Get-FixtureVersion $Minecraft
     Install-JoinBotClasses -JavaExe $JavaExe -Destination (Join-Path $serverDir 'join-bot')
     $offset = (Get-ServerLogText $serverDir).Length
     $bot = Start-JoinBotProcess -JavaExe $JavaExe -ClassDir 'join-bot' -WorkDir $serverDir -Port $ServerPort `

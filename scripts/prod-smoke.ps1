@@ -5,6 +5,10 @@ param(
     [Parameter(Mandatory)]
     [ValidateSet('forge', 'fabric', 'neoforge')]
     [string]$Loader,
+    # Another patch of the band, or another loader version, than the ones the band compiles against:
+    # proves a patch before the band declares it (ADR-010), or the oldest loader the JAR accepts.
+    [string]$Minecraft,
+    [string]$LoaderVersion,
     [switch]$SkipBuild,
     [switch]$Fresh,
     [int]$ServerPort = 25566,
@@ -34,7 +38,12 @@ $modId = $modProps['mod_id']
 $expectedLine = "[$modId] loaded on $Loader, band $BandId"
 $rconPassword = "$modId-smoke"
 $cacheRoot = Join-Path $ProjectRoot 'build/prod-smoke'
-$serverDir = Join-Path $cacheRoot "$BandId-$Loader"
+$loaderProperty = switch ($Loader) { 'fabric' { 'fabric_loader_version' } 'forge' { 'forge_version' } 'neoforge' { 'neo_version' } }
+$serverName = "$BandId-$Loader"
+if ($Minecraft -or $LoaderVersion) { $serverName += "-$Minecraft-$LoaderVersion" }
+if (-not $Minecraft) { $Minecraft = $band.compileTarget }
+if (-not $LoaderVersion) { $LoaderVersion = $bandProps[$loaderProperty] }
+$serverDir = Join-Path $cacheRoot $serverName
 $installedMarker = Join-Path $serverDir '.installed'
 
 function Get-File {
@@ -58,8 +67,7 @@ function Get-ModJar {
 function Install-FabricServer {
     $installers = Invoke-RestMethod -Uri 'https://meta.fabricmc.net/v2/versions/installer' -TimeoutSec 120
     $installer = ($installers | Where-Object { $_.stable } | Select-Object -First 1).version
-    $loaderVersion = $bandProps['fabric_loader_version']
-    $url = "https://meta.fabricmc.net/v2/versions/loader/$($band.compileTarget)/$loaderVersion/$installer/server/jar"
+    $url = "https://meta.fabricmc.net/v2/versions/loader/$Minecraft/$LoaderVersion/$installer/server/jar"
     Get-File -Url $url -Destination (Join-Path $serverDir 'fabric-server-launch.jar')
 }
 
@@ -211,9 +219,9 @@ $javaExe = Get-JavaExe -Version $band.java
 $modJar = Get-ModJar
 
 $installKey = switch ($Loader) {
-    'fabric' { "fabric $($band.compileTarget) $($bandProps['fabric_loader_version'])" }
-    'forge' { "forge $($band.compileTarget)-$($bandProps['forge_version'])" }
-    'neoforge' { "neoforge $($bandProps['neo_version'])" }
+    'fabric' { "fabric $Minecraft $LoaderVersion" }
+    'forge' { "forge $Minecraft-$LoaderVersion" }
+    'neoforge' { "neoforge $LoaderVersion" }
 }
 $installed = if (Test-Path -LiteralPath $installedMarker) { (Get-Content -LiteralPath $installedMarker -Raw).Trim() } else { '' }
 if ($installed -and $installed -ne $installKey) {
@@ -226,12 +234,11 @@ if (-not $installed) {
     switch ($Loader) {
         'fabric' { Install-FabricServer }
         'forge' {
-            $version = "$($band.compileTarget)-$($bandProps['forge_version'])"
+            $version = "$Minecraft-$LoaderVersion"
             Install-InstallerServer -JavaExe $javaExe -Url "https://maven.minecraftforge.net/net/minecraftforge/forge/$version/forge-$version-installer.jar"
         }
         'neoforge' {
-            $version = $bandProps['neo_version']
-            Install-InstallerServer -JavaExe $javaExe -Url "https://maven.neoforged.net/releases/net/neoforged/neoforge/$version/neoforge-$version-installer.jar"
+            Install-InstallerServer -JavaExe $javaExe -Url "https://maven.neoforged.net/releases/net/neoforged/neoforge/$LoaderVersion/neoforge-$LoaderVersion-installer.jar"
         }
     }
     Set-Content -LiteralPath $installedMarker -Value $installKey -Encoding ascii
@@ -245,4 +252,4 @@ if ($Loader -eq 'fabric') {
     $launchArgs = Get-InstallerLaunchArgs
 }
 Invoke-SmokeScenarios -JavaExe $javaExe -LaunchArgs $launchArgs
-Write-Host "$BandId/$Loader OK: the release JAR loaded on a real dedicated server, every scenario passed, and the server stopped cleanly each time." -ForegroundColor Green
+Write-Host "$BandId/$Loader OK on Minecraft $Minecraft, $Loader $LoaderVersion`: the release JAR loaded on a real dedicated server, every scenario passed, and the server stopped cleanly each time." -ForegroundColor Green
