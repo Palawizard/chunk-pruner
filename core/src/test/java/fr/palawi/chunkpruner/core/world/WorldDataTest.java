@@ -5,14 +5,23 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.palawi.chunkpruner.core.fixture.FixtureWorlds;
+import fr.palawi.chunkpruner.core.fixture.ReferenceNbt;
+import fr.palawi.chunkpruner.core.fixture.ReferenceNbtWriter;
 import fr.palawi.chunkpruner.core.fixture.ReferenceWorld;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class WorldDataTest {
     @TempDir
@@ -47,6 +56,44 @@ class WorldDataTest {
                     reference.get(i)[1], points.get(i).chunkZ(), points.get(i).source());
         }
         assertEquals("world spawn", points.get(0).source());
+    }
+
+    /** Singleplayer up to 1.21.11 writes the host player's data in level.dat, as Data.Player. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1.20.1", "1.21.1", "1.21.11"})
+    void theHostPlayerInLevelDatIsRead(String name) throws Exception {
+        Path world = FixtureWorlds.committed(name);
+        Path playerFile;
+        try (Stream<Path> files = Files.list(world.resolve("playerdata"))) {
+            playerFile =
+                    files.filter(f -> f.toString().endsWith(".dat")).findFirst().orElseThrow();
+        }
+        Map<String, Object> root = new LinkedHashMap<>(readGzip(world.resolve("level.dat")));
+        Map<String, Object> level = new LinkedHashMap<>(ReferenceNbt.compound(root, "Data"));
+        level.put("Player", readGzip(playerFile));
+        root.put("Data", level);
+        ReferenceNbtWriter.writeGzip(temp.resolve("level.dat"), root);
+
+        WorldData host = WorldData.read(temp);
+        List<ProtectedPoint> expected = WorldData.read(world).protectedPoints();
+        assertEquals(3, expected.size(), "spawn, last position and respawn point of the only player");
+        assertEquals(
+                expected.stream()
+                        .map(p -> p.dimension() + " " + p.chunkX() + " " + p.chunkZ())
+                        .toList(),
+                host.protectedPoints().stream()
+                        .map(p -> p.dimension() + " " + p.chunkX() + " " + p.chunkZ())
+                        .toList());
+        assertEquals(
+                "last position of the host player in level.dat",
+                host.protectedPoints().get(1).source());
+        assertEquals(Set.of(UUID.fromString(playerFile.getFileName().toString().replace(".dat", ""))), host.players());
+    }
+
+    private static Map<String, Object> readGzip(Path file) throws Exception {
+        try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(file))) {
+            return ReferenceNbt.readRoot(in.readAllBytes());
+        }
     }
 
     @Test
