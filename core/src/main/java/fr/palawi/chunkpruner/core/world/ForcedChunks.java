@@ -19,8 +19,8 @@ import java.util.zip.GZIPInputStream;
  *   <li>1.20.1 and 1.21.1, in {@code <dimension>/data/chunks.dat}, written by
  *       {@code ForcedChunksSavedData}: the chunks of {@code /forceload} in the long array
  *       {@code data.Forced}. Forge and NeoForge add the chunks forced by mods in
- *       {@code data.ForgeForced} and {@code data.ModForced}: lists of owners, each with a list of
- *       entries holding a {@code Chunk} long.
+ *       {@code data.ForgeForced} and {@code data.ModForced}: lists of owners, each with a list
+ *       {@code ModForced} of entries holding a {@code Chunk} long.
  *   <li>1.21.11 to 26.3, written by {@code TicketStorage}: every saved ticket in
  *       {@code data.tickets}, with a {@code chunk_pos} int array of two and a {@code type} such as
  *       {@code minecraft:forced}. NeoForge adds {@code data.neo_ticket_data}
@@ -84,25 +84,51 @@ public final class ForcedChunks {
                 return unknown(file.getFileName() + " has data this version does not read (" + key + ")");
             }
         }
-        if (map.get("Forced") instanceof long[] forced) {
-            for (long chunk : forced) {
-                found.add(chunk);
-            }
-        }
-        collectChunkLongs(map.get("ForgeForced"), found);
-        collectChunkLongs(map.get("ModForced"), found);
-        if (map.containsKey("neo_ticket_data") && !collectTicketSets(map.get("neo_ticket_data"), found)) {
-            return unknown(file.getFileName() + " has a neo_ticket_data entry this version does not read");
-        }
-        if (map.get("tickets") instanceof List<?> tickets) {
-            for (Object ticket : tickets) {
-                if (!(ticket instanceof Map<?, ?> t) || !(t.get("chunk_pos") instanceof int[] pos) || pos.length != 2) {
-                    return unknown(file.getFileName() + " has a ticket without a chunk_pos");
-                }
-                found.add(pack(pos[0], pos[1]));
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            boolean read = switch ((String) entry.getKey()) {
+                case "Forced" -> addLongs(entry.getValue(), found);
+                case "ForgeForced", "ModForced" -> collectOwnedChunks(entry.getValue(), found);
+                case "tickets" -> collectTickets(entry.getValue(), found);
+                default -> collectTicketSets(entry.getValue(), found);
+            };
+            if (!read) {
+                return unknown(file.getFileName() + " has " + entry.getKey() + " data this version does not read");
             }
         }
         return new ForcedChunks(Set.copyOf(found), null);
+    }
+
+    /** The {@code chunk_pos} of every ticket; false on any other shape. */
+    private static boolean collectTickets(Object value, Set<Long> found) {
+        if (!(value instanceof List<?> tickets)) {
+            return false;
+        }
+        for (Object ticket : tickets) {
+            if (!(ticket instanceof Map<?, ?> t) || !(t.get("chunk_pos") instanceof int[] pos) || pos.length != 2) {
+                return false;
+            }
+            found.add(pack(pos[0], pos[1]));
+        }
+        return true;
+    }
+
+    /** The {@code Chunk} of every {@code ModForced} entry of every owner; false on any other shape. */
+    private static boolean collectOwnedChunks(Object value, Set<Long> found) {
+        if (!(value instanceof List<?> owners)) {
+            return false;
+        }
+        for (Object owner : owners) {
+            if (!(owner instanceof Map<?, ?> owned) || !(owned.get("ModForced") instanceof List<?> entries)) {
+                return false;
+            }
+            for (Object entry : entries) {
+                if (!(entry instanceof Map<?, ?> e) || !(e.get("Chunk") instanceof Long chunk)) {
+                    return false;
+                }
+                found.add(chunk);
+            }
+        }
+        return true;
     }
 
     /** The chunks of every {@code normal} and {@code natural_spawning} list; false on any other shape. */
@@ -157,22 +183,6 @@ public final class ForcedChunks {
             return true;
         }
         return false;
-    }
-
-    private static void collectChunkLongs(Object value, Set<Long> found) {
-        if (value instanceof Map<?, ?> map) {
-            map.forEach((key, inner) -> {
-                if ("Chunk".equals(key) && inner instanceof Long chunk) {
-                    found.add(chunk);
-                } else {
-                    collectChunkLongs(inner, found);
-                }
-            });
-        } else if (value instanceof List<?> list) {
-            for (Object inner : list) {
-                collectChunkLongs(inner, found);
-            }
-        }
     }
 
     private static ForcedChunks unknown(String reason) {

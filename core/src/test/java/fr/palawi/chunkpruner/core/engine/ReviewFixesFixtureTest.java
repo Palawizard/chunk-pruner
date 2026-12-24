@@ -100,6 +100,7 @@ class ReviewFixesFixtureTest {
         assertEquals(null, forced.unknownReason());
         assertTrue(forced.isForced(-9, -10), "the vanilla ticket of the keep world");
         assertTrue(forced.isForced(40, -3) && forced.isForced(-41, 7), "the NeoForge tickets");
+        assertTrue(forced.isForced(55, 56), "the NeoForge ticket of an entity");
         assertFalse(forced.isForced(0, 0));
 
         data.put("examplemod_data", 1);
@@ -118,7 +119,83 @@ class ReviewFixesFixtureTest {
         Map<String, Object> owner = new LinkedHashMap<>();
         owner.put("controller", "examplemod:loader");
         owner.put("block_chunks", List.of(block));
+        Map<String, Object> entity = new LinkedHashMap<>();
+        entity.put("uuid", new int[] {1, 2, 3, 4});
+        entity.put("tickets", Map.of("normal", new long[] {ForcedChunks.pack(55, 56)}));
+        owner.put("entity_chunks", List.of(entity));
         return owner;
+    }
+
+    /** Chunks forced by a mod, as ForgeChunkManager and the NeoForge 21.1 ForcedChunkManager write them. */
+    private static List<Object> modOwners(Map<String, Object> entry) {
+        Map<String, Object> owner = new LinkedHashMap<>();
+        owner.put("Mod", "examplemod");
+        owner.put("ModForced", List.of(entry));
+        return List.of(owner);
+    }
+
+    /** Reads the forced chunks of a keep world after one change to its real file. */
+    private ForcedChunks forcedWith(String world, WorldLayout layout, String key, Object value) throws Exception {
+        Path dimension = Files.createTempDirectory(temp, "forced");
+        Path file = ForcedChunks.file(dimension, layout);
+        Files.createDirectories(file.getParent());
+        Map<String, Object> root =
+                new LinkedHashMap<>(readGzip(ForcedChunks.file(FixtureWorlds.committed(world), WorldLayout.LEGACY)));
+        Map<String, Object> data = new LinkedHashMap<>(ReferenceNbt.compound(root, "data"));
+        data.put(key, value);
+        root.put("data", data);
+        ReferenceNbtWriter.writeGzip(file, root);
+        return ForcedChunks.read(dimension, layout);
+    }
+
+    @Test
+    void chunksForcedByModsAreRead() throws Exception {
+        for (String key : List.of("ForgeForced", "ModForced")) {
+            ForcedChunks forced = forcedWith(
+                    "1.21.1-keep", WorldLayout.LEGACY, key, modOwners(Map.of("Chunk", ForcedChunks.pack(40, -3))));
+            assertEquals(null, forced.unknownReason(), key);
+            assertTrue(forced.isForced(40, -3) && forced.isForced(-9, -10), key);
+            assertEquals(2, forced.size(), key);
+        }
+    }
+
+    /** A key the reader knows, holding a shape it does not, makes every chunk count as forced. */
+    @Test
+    void aKnownKeyWithAnotherShapeKeepsTheDimension() throws Exception {
+        Map<String, List<Object>> shapes = new LinkedHashMap<>();
+        shapes.put("Forced", List.of("text", Map.of("a", 1), List.of("text")));
+        shapes.put(
+                "ForgeForced",
+                List.of("text", List.of("text"), List.of(Map.of("Mod", "examplemod")), modOwners(Map.of("Pos", 1L))));
+        shapes.put("ModForced", shapes.get("ForgeForced"));
+        shapes.put(
+                "tickets",
+                List.of(
+                        "text",
+                        Map.of("a", 1),
+                        List.of(Map.of("type", "minecraft:forced")),
+                        List.of(Map.of("chunk_pos", new int[] {1}))));
+        shapes.put("neo_ticket_data", List.of("text", List.of(Map.of("entity_chunks", List.of(Map.of("uuid", new int[] {
+            1, 2, 3, 4
+        }))))));
+        for (Map.Entry<String, List<Object>> shape : shapes.entrySet()) {
+            for (Object value : shape.getValue()) {
+                ForcedChunks forced = forcedWith("1.21.11-keep", WorldLayout.LEGACY, shape.getKey(), value);
+                assertNotNull(forced.unknownReason(), shape.getKey() + " " + value);
+                assertTrue(forced.isForced(0, 0), shape.getKey() + " " + value);
+            }
+        }
+    }
+
+    /** The keys give the content whatever the file: Forced is read in chunk_tickets.dat too. */
+    @Test
+    void forcedInChunkTicketsDatIsRead() throws Exception {
+        ForcedChunks forced = forcedWith(
+                "1.21.1-keep", WorldLayout.DIMENSION_FOLDERS, "Forced", new long[] {ForcedChunks.pack(-9, -10)});
+        assertEquals(null, forced.unknownReason());
+        assertTrue(forced.isForced(-9, -10));
+        assertFalse(forced.isForced(0, 0));
+        assertEquals(1, forced.size());
     }
 
     /** A key next to Forced that no version writes makes every chunk count as forced. */
@@ -170,6 +247,7 @@ class ReviewFixesFixtureTest {
         assertEquals(null, forced.unknownReason());
         assertTrue(forced.isForced(-9, -10), "the vanilla ticket of the keep world");
         assertTrue(forced.isForced(40, -3) && forced.isForced(-41, 7), "the NeoForge tickets");
+        assertTrue(forced.isForced(55, 56), "the NeoForge ticket of an entity");
         assertFalse(forced.isForced(0, 0));
 
         data.put("neo_ticket_data", "another shape");
