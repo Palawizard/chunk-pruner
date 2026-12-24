@@ -300,7 +300,7 @@ public final class ReferenceWorld {
                     && s.get("block_states") instanceof Map<?, ?> states
                     && states.get("palette") instanceof List<?> palette) {
                 for (Object entry : palette) {
-                    // A compound with Name on 1.20.1 and 1.21.1, a plain string from 26.1.
+                    // A compound with Name up to 1.21.11, a plain string from 26.1.
                     Object name = entry instanceof Map<?, ?> e ? e.get("Name") : entry;
                     if (block.equals(name)) {
                         return true;
