@@ -70,6 +70,7 @@ function Assert-PackFormats {
     param([string]$JarName, [object]$Pack)
     if ($null -eq $Pack.min_format) {
         if ($Pack.pack_format -isnot [int] -and $Pack.pack_format -isnot [long]) { throw "$JarName`: pack.mcmeta gives no pack format." }
+        if ($Pack.pack_format -gt 81) { throw "$JarName`: pack.mcmeta gives format $($Pack.pack_format) without min_format and max_format." }
         return
     }
     $min = @($Pack.min_format)[0]

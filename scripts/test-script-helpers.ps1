@@ -416,7 +416,7 @@ try {
     Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata ($oldLoader -replace '0\.15\.0', '0.15.10') -MixinConfig $java21 })) 'Assert-FabricLoaderFloor accepts 0.15.10'
     $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 75, "max_format": 94}' | ConvertFrom-Json) }
     Assert-That ($message -like '*starts at format 75 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"
-    foreach ($pack in '{}', '{"min_format": 101}', '{"pack_format": 1, "supported_formats": [1, 2], "min_format": 64, "max_format": 94}') {
+    foreach ($pack in '{}', '{"pack_format": 94}', '{"min_format": 101}', '{"pack_format": 1, "supported_formats": [1, 2], "min_format": 64, "max_format": 94}') {
         Assert-That ($null -ne (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats refuses $pack"
     }
     $message = Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig ([pscustomobject]@{ compatibilityLevel = 'JAVA_99' }) }
@@ -431,6 +431,14 @@ try {
     $sleeper = Start-Process @sleeperArgs
     for ($i = 0; $i -lt 100 -and (Get-ServerOutput $dir) -notmatch 'started'; $i++) { Start-Sleep -Milliseconds 200 }
     Assert-That (-not $sleeper.HasExited -and (Get-ServerOutput $dir) -match 'started') 'Get-ServerOutput reads the output of a running server'
+    New-Item -ItemType Directory -Path (Join-Path $dir 'logs') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $dir 'bot-EndedBot.err.log') -Encoding ascii -Value 'no profile for protocol 1'
+    $endedArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', 'exit 1'); PassThru = $true }
+    if ($OnWindows) { $endedArgs.WindowStyle = 'Hidden' }
+    $ended = Start-Process @endedArgs
+    $ended.WaitForExit()
+    $message = Get-ErrorMessage { Wait-ServerLog -ServerDir $dir -Process $sleeper -Pattern 'logged in' -Seconds 30 -Client $ended -ClientName 'EndedBot' }
+    Assert-That ($message -like '*EndedBot ended before*no profile for protocol 1*') "Wait-ServerLog reports a join client that ended ($message)"
     Stop-ProcessTree $sleeper
     Assert-That $sleeper.HasExited 'Stop-ProcessTree kills a running process'
     Assert-That ($null -eq (Get-ErrorMessage { Stop-ProcessTree $sleeper })) 'Stop-ProcessTree accepts a process that already ended'
