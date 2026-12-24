@@ -192,6 +192,40 @@ class ReviewFixesFixtureTest {
         }
     }
 
+    /** A path that is there but cannot be read is not a missing file: a folder stands in for it here. */
+    @Test
+    void aForcedChunksFileThatCannotBeReadKeepsTheDimension() throws Exception {
+        Path dimension = Files.createDirectories(temp.resolve("world"));
+        assertEquals(null, ForcedChunks.read(dimension, WorldLayout.LEGACY).unknownReason());
+
+        Files.createDirectories(ForcedChunks.file(dimension, WorldLayout.LEGACY));
+        ForcedChunks forced = ForcedChunks.read(dimension, WorldLayout.LEGACY);
+        assertNotNull(forced.unknownReason());
+        assertTrue(forced.isForced(0, 0));
+    }
+
+    /** The same for an entities file: K5 cannot be checked, so no chunk of its region is pruned. */
+    @Test
+    void anEntitiesFileThatCannotBeReadKeepsItsRegion() throws Exception {
+        Path world = FixtureWorlds.copy(FixtureWorlds.committed("1.21.1"), temp.resolve("world"));
+        long pruned = Engine.run(settings(world, Config.defaults(), RunMode.DRY_RUN))
+                .report()
+                .pruned();
+        assertTrue(pruned > 0);
+        try (Stream<Path> regions = Files.list(world.resolve("region"))) {
+            for (Path region : regions.toList()) {
+                Path entities = world.resolve("entities").resolve(region.getFileName());
+                Files.deleteIfExists(entities);
+                Files.createDirectories(entities);
+            }
+        }
+        assertEquals(
+                0,
+                Engine.run(settings(world, Config.defaults(), RunMode.DRY_RUN))
+                        .report()
+                        .pruned());
+    }
+
     /** The keys give the content whatever the file: Forced is read in chunk_tickets.dat too. */
     @Test
     void forcedInChunkTicketsDatIsRead() throws Exception {

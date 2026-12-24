@@ -67,7 +67,7 @@ public final class ForcedChunks {
 
     public static ForcedChunks read(Path dimensionFolder, WorldLayout layout) {
         Path file = file(dimensionFolder, layout);
-        if (!Files.isRegularFile(file)) {
+        if (WorldFiles.isAbsent(file)) {
             return none();
         }
         Object data;
@@ -75,7 +75,7 @@ public final class ForcedChunks {
             data = NbtFieldReader.read(in, Set.of(DATA)).get(DATA);
             in.transferTo(java.io.OutputStream.nullOutputStream());
         } catch (IOException | RuntimeException e) {
-            return unknown(file.getFileName() + " cannot be read: " + e.getMessage());
+            return unknown(file.getFileName() + " cannot be read: " + e);
         }
         if (!(data instanceof Map<?, ?> map)) {
             return unknown(file.getFileName() + " has no data compound");

@@ -27,6 +27,17 @@ class WorldDataTest {
     @TempDir
     Path temp;
 
+    /** Without its player files, a world has unknown player positions (K2): the run must not start. */
+    @Test
+    void aPlayerFolderThatCannotBeListedStopsTheRun() throws Exception {
+        Path world = Files.createDirectories(temp.resolve("world"));
+        Files.copy(FixtureWorlds.committed("1.21.1").resolve("level.dat"), world.resolve("level.dat"));
+        assertEquals(1, WorldData.read(world).protectedPoints().size(), "a world no player joined");
+
+        Files.writeString(world.resolve("playerdata"), "not a folder");
+        assertThrows(WorldException.class, () -> WorldData.read(world));
+    }
+
     @ParameterizedTest
     @CsvSource({
         "1.20.1, 3465, LEGACY",

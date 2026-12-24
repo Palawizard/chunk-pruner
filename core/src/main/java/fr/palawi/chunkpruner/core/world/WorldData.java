@@ -79,7 +79,7 @@ public final class WorldData {
         }
         WorldLayout layout = WorldLayout.forDataVersion(dataVersion.intValue());
         Path playerFolder = layout.playerDataFolder(world);
-        if (Files.isDirectory(playerFolder)) {
+        if (!WorldFiles.isAbsent(playerFolder)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(playerFolder, "*.dat")) {
                 for (Path file : files) {
                     String name = file.getFileName().toString();

@@ -11,6 +11,7 @@ All notable changes to Chunk Pruner are listed here. The format follows [Keep a 
 ### Fixed
 
 - A forced chunks file whose entries have a shape the mod does not read makes every chunk of the dimension count as force-loaded, as an unreadable file already did. Such entries were skipped before, so the chunks they force could be pruned.
+- A forced chunks file, player data folder or entities file that is there but cannot be opened, for example for lack of access rights, is no longer taken for a missing one. The chunks it would protect are kept, and an unreadable player data folder stops the run.
 - The Fabric JAR for 1.21.1 asks for Fabric Loader 0.15.10. It accepted 0.15.0 to 0.15.9, on which the game stopped at startup because they cannot load its mixins.
 
 ## [0.1.1] - 2026-12-16
