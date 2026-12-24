@@ -416,6 +416,11 @@ try {
     Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata ($oldLoader -replace '0\.15\.0', '0.15.10') -MixinConfig $java21 })) 'Assert-FabricLoaderFloor accepts 0.15.10'
     $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 75, "max_format": 94}' | ConvertFrom-Json) }
     Assert-That ($message -like '*starts at format 75 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"
+    foreach ($pack in '{}', '{"min_format": 101}', '{"pack_format": 1, "supported_formats": [1, 2], "min_format": 64, "max_format": 94}') {
+        Assert-That ($null -ne (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats refuses $pack"
+    }
+    $message = Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig ([pscustomobject]@{ compatibilityLevel = 'JAVA_99' }) }
+    Assert-That ($message -like '*no known Fabric Loader floor*') 'Assert-FabricLoaderFloor refuses a level it does not know'
     foreach ($pack in '{"min_format": [101, 1], "max_format": 107}', '{"pack_format": 15}', '{"pack_format": 64, "supported_formats": [64, 94], "min_format": 64, "max_format": 94}') {
         Assert-That ($null -eq (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats accepts $pack"
     }
