@@ -6,7 +6,11 @@ All notable changes to Chunk Pruner are listed here. The format follows [Keep a 
 
 ### Added
 
-- Minecraft 26.1.2 and 26.2, on Forge, Fabric and NeoForge.
+- Minecraft 1.21.11, 26.1.2 and 26.2, on Forge, Fabric and NeoForge.
+
+### Fixed
+
+- The Fabric JAR for 1.21.1 asks for Fabric Loader 0.15.10. It accepted 0.15.0 to 0.15.9, on which the game stopped at startup because they cannot load its mixins.
 
 ## [0.1.1] - 2026-12-16
 
