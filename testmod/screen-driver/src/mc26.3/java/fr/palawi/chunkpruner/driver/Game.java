@@ -21,7 +21,7 @@ import net.minecraft.world.level.storage.LevelStorageSource;
  * press takes the input that pressed it.
  */
 final class Game {
-    // 26.1.2 and later let the mod name the confirm button of the backup prompt.
+    // 1.21.11 and later let the mod name the confirm button of the backup prompt.
     static final String BACKUP_CONFIRM = "chunkpruner.backup.confirm";
     private static final int ENTER = 257;
 

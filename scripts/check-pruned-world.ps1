@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('1.20.1', '1.21.1', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft,
     # The world folder to check (the one with level.dat). It is copied first, never changed.
     [Parameter(Mandatory)]
@@ -84,7 +84,7 @@ try {
     $offset = (Get-ServerLogText $serverDir).Length
     $bot = Start-JoinBotProcess -JavaExe $javaExe -ClassDir 'join-bot' -WorkDir $serverDir -Port $ServerPort `
         -Protocol $settings.Protocol -Name 'Explorer' -StaySeconds 600 -ViewDistance 5
-    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Explorer\[[^\]]*\] logged in' -Seconds 120 -Offset $offset
+    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Explorer\[[^\]]*\] logged in' -Seconds 120 -Offset $offset -Client $bot -ClientName 'Explorer'
     Start-Sleep -Seconds 3
     $blockX = $targetX * 16 + 8
     $blockZ = $targetZ * 16 + 8

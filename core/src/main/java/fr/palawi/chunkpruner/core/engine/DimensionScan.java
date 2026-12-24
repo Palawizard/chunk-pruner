@@ -16,6 +16,7 @@ import fr.palawi.chunkpruner.core.rules.PlayerEntities;
 import fr.palawi.chunkpruner.core.rules.StructureGraph;
 import fr.palawi.chunkpruner.core.world.DimensionId;
 import fr.palawi.chunkpruner.core.world.ForcedChunks;
+import fr.palawi.chunkpruner.core.world.WorldFiles;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.DirectoryStream;
@@ -259,7 +260,7 @@ final class DimensionScan {
     private boolean counterpartsRewritable(String name) {
         for (Storage storage : List.of(Storage.ENTITIES, Storage.POI)) {
             Path other = folder.resolve(storage.folder()).resolve(name);
-            if (Files.isRegularFile(other)) {
+            if (!WorldFiles.isAbsent(other)) {
                 try {
                     if (!RegionFile.read(other).rewritable()) {
                         return false;
@@ -275,7 +276,7 @@ final class DimensionScan {
     /** K5 on the {@code entities/} counterpart; an entry that cannot be read is kept (K7). */
     private void scanEntities(String name, RegionScan scan, List<Warning> found) {
         Path file = folder.resolve(Storage.ENTITIES.folder()).resolve(name);
-        if (!Files.isRegularFile(file)) {
+        if (WorldFiles.isAbsent(file)) {
             return;
         }
         try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {

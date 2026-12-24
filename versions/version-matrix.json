@@ -29,6 +29,19 @@
       }
     },
     {
+      "id": "1.21.11",
+      "tier": "B",
+      "compileTarget": "1.21.11",
+      "bandRange": "[1.21.11]",
+      "declaredRange": "[1.21.11]",
+      "java": 21,
+      "loaders": {
+        "neoforge": { "path": "versions/1.21.11-neoforge", "artifact": "chunk-pruner-1.21.11-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/1.21.11-fabric", "artifact": "chunk-pruner-1.21.11-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/1.21.11-forge", "artifact": "chunk-pruner-1.21.11-forge", "gradleJava": 25 }
+      }
+    },
+    {
       "id": "26.1-26.1.2",
       "tier": "B",
       "compileTarget": "26.1.2",

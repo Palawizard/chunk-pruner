@@ -3,12 +3,33 @@
 # RCON client and the headless join client from testmod/join-bot.
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
 
+# Java, protocol and data pack format (its major number) of each version, from the version.json of
+# Mojang's server JAR and the version manifest.
 $fixtureVersions = @{
-    '1.20.1' = @{ Java = 17; Protocol = 763 }
-    '1.21.1' = @{ Java = 21; Protocol = 767 }
-    '26.1.2' = @{ Java = 25; Protocol = 775 }
-    '26.2' = @{ Java = 25; Protocol = 776 }
-    '26.3' = @{ Java = 25; Protocol = 777 }
+    '1.20' = @{ Java = 17; Protocol = 763; DataPack = 15 }
+    '1.20.1' = @{ Java = 17; Protocol = 763; DataPack = 15 }
+    '1.20.2' = @{ Java = 17; Protocol = 764; DataPack = 18 }
+    '1.20.3' = @{ Java = 17; Protocol = 765; DataPack = 26 }
+    '1.20.4' = @{ Java = 17; Protocol = 765; DataPack = 26 }
+    '1.20.5' = @{ Java = 21; Protocol = 766; DataPack = 41 }
+    '1.20.6' = @{ Java = 21; Protocol = 766; DataPack = 41 }
+    '1.21' = @{ Java = 21; Protocol = 767; DataPack = 48 }
+    '1.21.1' = @{ Java = 21; Protocol = 767; DataPack = 48 }
+    '1.21.2' = @{ Java = 21; Protocol = 768; DataPack = 57 }
+    '1.21.3' = @{ Java = 21; Protocol = 768; DataPack = 57 }
+    '1.21.4' = @{ Java = 21; Protocol = 769; DataPack = 61 }
+    '1.21.5' = @{ Java = 21; Protocol = 770; DataPack = 71 }
+    '1.21.6' = @{ Java = 21; Protocol = 771; DataPack = 80 }
+    '1.21.7' = @{ Java = 21; Protocol = 772; DataPack = 81 }
+    '1.21.8' = @{ Java = 21; Protocol = 772; DataPack = 81 }
+    '1.21.9' = @{ Java = 21; Protocol = 773; DataPack = 88 }
+    '1.21.10' = @{ Java = 21; Protocol = 773; DataPack = 88 }
+    '1.21.11' = @{ Java = 21; Protocol = 774; DataPack = 94 }
+    '26.1' = @{ Java = 25; Protocol = 775; DataPack = 101 }
+    '26.1.1' = @{ Java = 25; Protocol = 775; DataPack = 101 }
+    '26.1.2' = @{ Java = 25; Protocol = 775; DataPack = 101 }
+    '26.2' = @{ Java = 25; Protocol = 776; DataPack = 107 }
+    '26.3' = @{ Java = 25; Protocol = 777; DataPack = 121 }
 }
 
 function Get-FixtureVersion {
@@ -127,12 +148,18 @@ function Get-ServerLogText {
 }
 
 function Wait-ServerLog {
-    param([string]$ServerDir, [System.Diagnostics.Process]$Process, [string]$Pattern, [int]$Seconds, [int]$Offset = 0)
+    # With a join client, its early end stops the wait and its own output gives the reason.
+    param([string]$ServerDir, [System.Diagnostics.Process]$Process, [string]$Pattern, [int]$Seconds, [int]$Offset = 0,
+        [System.Diagnostics.Process]$Client, [string]$ClientName, [string]$ClientDir = $ServerDir)
     $deadline = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) {
         $text = Get-ServerLogText $ServerDir
         if ($text.Length -gt $Offset -and $text.Substring($Offset) -match $Pattern) { return }
         if ($Process.HasExited) { throw "The server stopped while waiting for '$Pattern'." }
+        if ($Client -and $Client.HasExited) {
+            $clientErrors = Get-Content -LiteralPath (Join-Path $ClientDir "bot-$ClientName.err.log") -Raw -ErrorAction SilentlyContinue
+            throw "The join client $ClientName ended before the server logged '$Pattern': $(Get-JoinBotLog $ClientDir $ClientName) $clientErrors"
+        }
         Start-Sleep -Milliseconds 500
     }
     throw "The server log has no '$Pattern' after $Seconds s."

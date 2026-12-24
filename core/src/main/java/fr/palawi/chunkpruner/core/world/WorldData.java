@@ -25,9 +25,9 @@ import java.util.zip.GZIPInputStream;
  *   <li>1.20.1 and 1.21.1: world spawn {@code Data.SpawnX/SpawnZ} (overworld), host player in
  *       {@code Data.Player}; player last position {@code Pos} (doubles) and {@code Dimension},
  *       respawn {@code SpawnX/SpawnZ} and {@code SpawnDimension} (overworld when absent).
- *   <li>26.1.2 to 26.3: world spawn {@code Data.spawn} with {@code dimension} and {@code pos} (int array),
- *       no host player in {@code level.dat}; player respawn {@code respawn} with {@code dimension}
- *       and {@code pos}.
+ *   <li>1.21.11 to 26.3: world spawn {@code Data.spawn} with {@code dimension} and {@code pos}
+ *       (int array); player respawn {@code respawn} with {@code dimension} and {@code pos}. The
+ *       host player is still in {@code Data.Player} on 1.21.11, and no longer from 26.1.2.
  * </ul>
  */
 public final class WorldData {
@@ -79,7 +79,7 @@ public final class WorldData {
         }
         WorldLayout layout = WorldLayout.forDataVersion(dataVersion.intValue());
         Path playerFolder = layout.playerDataFolder(world);
-        if (Files.isDirectory(playerFolder)) {
+        if (!WorldFiles.isAbsent(playerFolder)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(playerFolder, "*.dat")) {
                 for (Path file : files) {
                     String name = file.getFileName().toString();

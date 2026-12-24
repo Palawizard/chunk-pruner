@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('1.20.1', '1.21.1', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft = '1.21.1',
     # Side of the square of full regions to generate, centred on region (0, 0).
     [ValidateRange(1, 100)]

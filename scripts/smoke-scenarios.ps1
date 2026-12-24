@@ -1,12 +1,12 @@
 # Scenarios of the production-JAR smoke test, dot-sourced by prod-smoke.ps1 after common.ps1 and
-# vanilla-server.ps1. They use its variables ($band, $BandId, $Loader, $modProps, $serverDir,
+# vanilla-server.ps1. They use its variables ($Minecraft, $BandId, $Loader, $modProps, $serverDir,
 # $ServerPort, $RconPort, $rconPassword, $TimeoutMinutes, $OnWindows) and run over five boots of
 # the same world:
 #   1. S9: the headless join client, a vanilla client without the mod, joins, travels and leaves.
 #      S10: with a dry run scheduled and no dry-run report yet, `schedule prune` is refused.
 #   2. The scheduled dry run runs at startup, before the levels load; `schedule prune` is accepted.
 #   3. The scheduled prune runs at startup, with a backup; the world then loads without region
-#      errors, and its report gives the mod version. S12: from 1.21.1 the server writes LZ4
+#      errors, and its report gives the mod version. S12: from 1.20.5 the server writes LZ4
 #      regions, and the prune reads them.
 #   4. Auto-prune, turned on in the config, runs a dry run at startup and records it.
 #   5. A world whose unfinished run cannot be finished does not load, and no file of it changes.
@@ -14,8 +14,8 @@
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
 
 function Test-SmokeLz4 {
-    # region-file-compression exists from 1.20.5 (S12).
-    return $band.compileTarget -ne '1.20.1'
+    # region-file-compression exists from 1.20.5, data pack format 41 (S12).
+    return (Get-FixtureVersion $Minecraft).DataPack -ge 41
 }
 
 function Get-SmokeServerProperties {
@@ -28,14 +28,12 @@ function Install-SmokePermissionPack {
     # Two functions the game parses at function-permission-level 3 when the world loads: one with a
     # level 2 command, one with /chunkpruner, which must not load.
     $pack = Join-Path (Get-SmokeWorld) 'datapacks/chunkpruner-smoke'
-    $meta = switch ($band.compileTarget) {
-        '1.20.1' { '{"pack": {"pack_format": 15, "description": "Chunk Pruner smoke"}}' }
-        '1.21.1' { '{"pack": {"pack_format": 48, "description": "Chunk Pruner smoke"}}' }
-        '26.1.2' { '{"pack": {"min_format": 101, "max_format": 101, "description": "Chunk Pruner smoke"}}' }
-        '26.2' { '{"pack": {"min_format": 107, "max_format": 107, "description": "Chunk Pruner smoke"}}' }
-        default { '{"pack": {"min_format": 121, "max_format": 121, "description": "Chunk Pruner smoke"}}' }
-    }
-    $folder = if ($band.compileTarget -eq '1.20.1') { 'functions' } else { 'function' }
+    $format = (Get-FixtureVersion $Minecraft).DataPack
+    # min_format and max_format replaced pack_format after data format 81 (1.21.8).
+    $formats = if ($format -le 81) { "`"pack_format`": $format" } else { "`"min_format`": $format, `"max_format`": $format" }
+    $meta = "{`"pack`": {$formats, `"description`": `"Chunk Pruner smoke`"}}"
+    # 1.21 (data format 48) renamed the functions folder.
+    $folder = if ($format -lt 48) { 'functions' } else { 'function' }
     $functions = Join-Path $pack "data/chunkpruner_smoke/$folder"
     New-Item -ItemType Directory -Path $functions -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $pack 'pack.mcmeta') -Value $meta -Encoding ascii
@@ -149,13 +147,13 @@ function Invoke-SmokeJoin {
     # S9: a client without the mod joins, moves far away (the server generates a second area there)
     # and leaves.
     param([string]$JavaExe)
-    $settings = Get-FixtureVersion $band.compileTarget
+    $settings = Get-FixtureVersion $Minecraft
     Install-JoinBotClasses -JavaExe $JavaExe -Destination (Join-Path $serverDir 'join-bot')
     $offset = (Get-ServerLogText $serverDir).Length
     $bot = Start-JoinBotProcess -JavaExe $JavaExe -ClassDir 'join-bot' -WorkDir $serverDir -Port $ServerPort `
         -Protocol $settings.Protocol -Name 'S9Bot' -StaySeconds 600 -ViewDistance 4
     try {
-        Wait-ServerLog -ServerDir $serverDir -Process $script:serverProcess -Pattern 'S9Bot\[[^\]]*\] logged in' -Seconds 120 -Offset $offset
+        Wait-ServerLog -ServerDir $serverDir -Process $script:serverProcess -Pattern 'S9Bot\[[^\]]*\] logged in' -Seconds 120 -Offset $offset -Client $bot -ClientName 'S9Bot'
         Start-Sleep -Seconds 3
         Invoke-SmokeRcon -Command 'tp S9Bot 800 120 800' -Pattern 'Teleported' | Out-Null
         # The destination is new terrain: give the server up to 40 s to generate and load it.
@@ -177,6 +175,8 @@ function Invoke-SmokeScenarios {
     param([string]$JavaExe, [string[]]$LaunchArgs)
 
     Invoke-Server -JavaExe $JavaExe -LaunchArgs $LaunchArgs -Boot 'boot 1: S9 and S10' -WhileRunning {
+        # A NeoForge version brings its own Minecraft: only the log says which one really runs.
+        if ((Get-ServerLog) -notmatch "Starting minecraft server version $([regex]::Escape($Minecraft))\s") { throw "The server that started is not Minecraft $Minecraft." }
         Invoke-SmokeJoin -JavaExe $JavaExe
         Invoke-SmokeRcon -Command 'chunkpruner status' -Pattern 'Scheduled: nothing\.' | Out-Null
         Invoke-SmokeRcon -Command 'chunkpruner schedule dry-run' -Pattern 'A dry run will run at the next server startup' | Out-Null

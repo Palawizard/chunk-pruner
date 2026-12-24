@@ -17,7 +17,7 @@ A chunk is kept if any rule matches. Rules are checked in order and the first ma
 |---|---|---|
 | K1 | `InhabitedTime` is above `inhabitedThresholdTicks` | threshold `0` |
 | K2 | The chunk is within `protectRadiusChunks` of a protected point: the world spawn, or a player's last position or respawn position (read from the player data files, in `playerdata/` before data version 4772 and `players/data/` from it, and from the host player in `level.dat` on the versions that keep it there; see ARCHITECTURE) | radius `4` |
-| K3 | The chunk is force-loaded: it is listed in the dimension's forced-chunk storage, `data/chunks.dat` before data version 4772 (with the chunks Forge and NeoForge force for mods) and `data/minecraft/chunk_tickets.dat` from it (every saved ticket, and the chunks NeoForge forces for mods). When that file cannot be read, or holds data this version does not know, every chunk of the dimension counts as force-loaded. Details in ARCHITECTURE | on |
+| K3 | The chunk is force-loaded: it is listed in the dimension's forced-chunk storage, `data/chunks.dat` before data version 4772 and `data/minecraft/chunk_tickets.dat` from it. The file holds the forced chunks up to 1.21.1 and every saved ticket from 1.21.11, and in both cases the chunks Forge or NeoForge force for mods. When that file cannot be read, or holds data this version does not know, every chunk of the dimension counts as force-loaded. Details in ARCHITECTURE | on |
 | K4 | The chunk holds a structure start referenced, for that structure, by at least one other kept chunk, or lies within 8 chunks of a chunk whose `region/` entry or file cannot be read (its references are unknown). A chunk kept this way counts as kept in turn | on |
 | K5 | Its `entities/` entry has an entity (passengers included) that a player cares about or may have placed or moved, including the same entities when world generation placed them (definition below) | on |
 | K6 | It lies inside a protected box from the config (`protectedAreas`) | none |
@@ -28,7 +28,7 @@ A chunk is kept if any rule matches. Rules are checked in order and the first ma
 
 ### K5: entities a player cares about, placed or moved
 
-Defined from the decompiled sources and the structure templates of 1.20.1, 1.21.1, 26.1.2, 26.2 and 26.3 (ADR-CP-009; keys per version in ARCHITECTURE). An entity keeps its chunk when one of these holds:
+Defined from the decompiled sources and the structure templates of 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3 (ADR-CP-009; keys per version in ARCHITECTURE). An entity keeps its chunk when one of these holds:
 
 1. It carries a mark only a player leaves: a custom name (`CustomName`); an owner on a living entity (`Owner` with `Health`: tamed wolves, cats and parrots, tamed horses and llamas); a fox that trusts someone (`Trusted` not empty); an allay that likes a player (its `liked_player` memory); a leash (`Leash` before 1.21, `leash` from it), except the llama of a wandering trader leashed to its trader (a UUID that is not one of the world's players); released from a bucket (`FromBucket`); an iron golem built by a player (`PlayerCreated`).
 2. It is persistent (`PersistenceRequired` true).
