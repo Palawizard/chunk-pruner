@@ -405,6 +405,21 @@ try {
     $message = Get-ErrorMessage { Save-Batch @(, @(3, 4)) }
     Assert-That (($message -like '*Failed to store chunk*') -and (@(Get-Content -LiteralPath $doneFile).Count -eq 2)) "Save-Batch does not record a batch with a lost chunk ($message)"
 
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-FabricLoaderFloor')))
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-PackFormats')))
+    $java21 = [pscustomobject]@{ compatibilityLevel = 'JAVA_21' }
+    $java17 = [pscustomobject]@{ compatibilityLevel = 'JAVA_17' }
+    $oldLoader = '{"depends": {"fabricloader": ">=0.15.0"}}'
+    $message = Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig $java21 }
+    Assert-That ($message -like '*accepts Fabric Loader >=0.15.0*') "Assert-FabricLoaderFloor refuses a loader that cannot read JAVA_21 mixins ($message)"
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig $java17 })) 'Assert-FabricLoaderFloor accepts that loader with JAVA_17 mixins'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata ($oldLoader -replace '0\.15\.0', '0.15.10') -MixinConfig $java21 })) 'Assert-FabricLoaderFloor accepts 0.15.10'
+    $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 75, "max_format": 94}' | ConvertFrom-Json) }
+    Assert-That ($message -like '*starts at format 75 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"
+    foreach ($pack in '{"min_format": [101, 1], "max_format": 107}', '{"pack_format": 15}', '{"pack_format": 64, "supported_formats": [64, 94], "min_format": 64, "max_format": 94}') {
+        Assert-That ($null -eq (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats accepts $pack"
+    }
+
     $shellExe = (Get-Process -Id $PID).Path
     $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', "'started'; Start-Sleep -Seconds 120"); RedirectStandardOutput = $serverOutput; PassThru = $true }
     if ($OnWindows) { $sleeperArgs.WindowStyle = 'Hidden' }
