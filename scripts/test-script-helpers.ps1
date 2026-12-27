@@ -414,8 +414,23 @@ try {
     Assert-That ($message -like '*accepts Fabric Loader >=0.15.0*') "Assert-FabricLoaderFloor refuses a loader that cannot read JAVA_21 mixins ($message)"
     Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig $java17 })) 'Assert-FabricLoaderFloor accepts that loader with JAVA_17 mixins'
     Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata ($oldLoader -replace '0\.15\.0', '0.15.10') -MixinConfig $java21 })) 'Assert-FabricLoaderFloor accepts 0.15.10'
-    $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 75, "max_format": 94}' | ConvertFrom-Json) }
-    Assert-That ($message -like '*starts at format 75 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-ForgeMixinLevel')))
+    $forge50 = "modLoader = `"javafml`"`nloaderVersion = `"[50,)`"`n"
+    $message = Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata $forge50 -MixinConfig $java21 }
+    Assert-That ($message -like '*accepts Forge 50*') "Assert-ForgeMixinLevel refuses JAVA_21 mixins on Forge 50 ($message)"
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata $forge50 -MixinConfig $java17 })) 'Assert-ForgeMixinLevel accepts JAVA_17 mixins there'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata ($forge50 -replace '50', '52') -MixinConfig $java21 })) 'Assert-ForgeMixinLevel accepts JAVA_21 mixins from Forge 52'
+    Assert-That ($null -ne (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata 'modLoader = "javafml"' -MixinConfig $java21 })) 'Assert-ForgeMixinLevel refuses a metadata file without a lowest version'
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Get-MetadataPath')))
+    Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.4) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.4'
+    Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.6) -eq 'META-INF/neoforge.mods.toml') 'Get-MetadataPath gives neoforge.mods.toml from NeoForge 20.6'
+
+    $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 64, "max_format": 94}' | ConvertFrom-Json) }
+    Assert-That ($message -like '*starts at format 64 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"
+    foreach ($pack in '{"min_format": 65, "max_format": 81}', '{"pack_format": 69, "supported_formats": [69, 88], "min_format": 69, "max_format": 88}') {
+        $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) }
+        Assert-That ($message -like '*which the client or the server refuses*') "Assert-PackFormats refuses a start between 65 and 81 ($message)"
+    }
     foreach ($pack in '{}', '{"pack_format": 94}', '{"min_format": 101}', '{"pack_format": 1, "supported_formats": [1, 2], "min_format": 64, "max_format": 94}') {
         Assert-That ($null -ne (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats refuses $pack"
     }

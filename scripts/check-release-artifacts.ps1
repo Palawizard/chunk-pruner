@@ -65,9 +65,21 @@ function Assert-FabricLoaderFloor {
     }
 }
 
+function Assert-ForgeMixinLevel {
+    # Forge 50 ships Mixin 0.8.5, which stops the server on a JAVA_21 mixin config; Forge 52 reads it.
+    param([string]$JarName, [string]$Metadata, [object]$MixinConfig)
+    if ($MixinConfig.compatibilityLevel -eq 'JAVA_17') { return }
+    if ($Metadata -notmatch '(?m)^loaderVersion\s*=\s*"\[(\d+)[^"]*"') { throw "$JarName`: no lowest Forge version in loaderVersion." }
+    if ([int]$Matches[1] -lt 52) {
+        throw "$JarName accepts Forge $($Matches[1]), which cannot read $($MixinConfig.compatibilityLevel) mixins."
+    }
+}
+
 function Assert-PackFormats {
-    # A pack that starts at data format 81 or lower needs the older fields next to min_format and
-    # max_format: without them the game logs an error and drops the mod's pack.
+    # A pack that starts at resource format 64 or lower needs the older fields next to min_format and
+    # max_format: without them the game logs an error and drops the mod's pack. From 65 the client
+    # refuses the older fields and up to data format 81 the server asks for them, so no file that
+    # starts in between suits both.
     param([string]$JarName, [object]$Pack)
     if ($null -eq $Pack.min_format) {
         if ($Pack.pack_format -isnot [int] -and $Pack.pack_format -isnot [long]) { throw "$JarName`: pack.mcmeta gives no pack format." }
@@ -77,6 +89,7 @@ function Assert-PackFormats {
     $min = @($Pack.min_format)[0]
     if ($null -eq $Pack.max_format -or @($Pack.max_format)[0] -lt $min) { throw "$JarName`: pack.mcmeta has no max_format at or above min_format $min." }
     if ($min -gt 81) { return }
+    if ($min -gt 64) { throw "$JarName`: pack.mcmeta starts at format $min, which the client or the server refuses: start at 64 or lower." }
     if ($null -eq $Pack.pack_format -or $null -eq $Pack.supported_formats) {
         throw "$JarName`: pack.mcmeta starts at format $min without pack_format and supported_formats."
     }
@@ -124,9 +137,9 @@ foreach ($band in (Get-VersionMatrix).bands) {
                 try { $metadata = $reader.ReadToEnd() } finally { $reader.Dispose() }
                 $reader = New-Object System.IO.StreamReader($zip.GetEntry('META-INF/MANIFEST.MF').Open())
                 try { $manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
-                # A band that runs with other names than the ones it is written in (Forge 1.20.1
-                # and 1.20.4, SRG) needs a refmap entry for each mixin that targets a method by name, or the mixin finds
-                # no target in the game. CommandsMixin targets a constructor and has no entry.
+                # A band that runs with other names than the ones it is written in (Forge 1.20.1 and
+                # 1.20.4, SRG) needs a refmap entry for each mixin that targets a method by name, or
+                # the mixin finds no target in the game. CommandsMixin targets a constructor and has no entry.
                 $reader = New-Object System.IO.StreamReader($zip.GetEntry('chunkpruner.mixins.json').Open())
                 try { $mixinConfig = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
                 if ($mixinConfig.refmap) {
@@ -142,6 +155,7 @@ foreach ($band in (Get-VersionMatrix).bands) {
                 }
                 if ($loaderName -eq 'fabric') { Assert-FabricLoaderFloor -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig }
                 if ($loaderName -eq 'forge') {
+                    Assert-ForgeMixinLevel -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig
                     $reader = New-Object System.IO.StreamReader($zip.GetEntry('pack.mcmeta').Open())
                     try { Assert-PackFormats -JarName $jar.Name -Pack ($reader.ReadToEnd() | ConvertFrom-Json).pack } finally { $reader.Dispose() }
                 }
