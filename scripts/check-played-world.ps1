@@ -167,7 +167,7 @@ try {
     $botOffset = (Get-ServerLogText $serverDir).Length
     $bot = Start-JoinBotProcess -JavaExe $javaExe -ClassDir 'join-bot' -WorkDir $serverDir -Port $ServerPort `
         -Protocol $settings.Protocol -Name 'Builder' -StaySeconds 3600 -ViewDistance 6
-    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Builder\[[^\]]*\] logged in' -Seconds 120 -Offset $botOffset
+    Wait-ServerLog -ServerDir $serverDir -Process $server -Pattern 'Builder\[[^\]]*\] logged in' -Seconds 120 -Offset $botOffset -Client $bot -ClientName 'Builder'
     $tx = $ox + 400
     Send-Rcon -Command "tp Builder $tx $($y + 12) $oz" -Pattern 'Teleported' | Out-Null
     Start-Sleep -Seconds 15

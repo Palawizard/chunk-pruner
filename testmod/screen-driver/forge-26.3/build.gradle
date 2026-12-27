@@ -3,8 +3,8 @@ plugins {
     id 'net.minecraftforge.gradle' version '7.0.40'
 }
 
-// The Forge build of the screen driver on 26.1.2 and later (ForgeGradle 7), built with that Forge
-// band's Gradle wrapper and -Pminecraft=26.1.2, 26.2 or 26.3.
+// The Forge build of the screen driver on 1.21.11 and later (ForgeGradle 7), built with that Forge
+// band's Gradle wrapper and -Pminecraft=1.21.11, 26.1.2, 26.2 or 26.3.
 ext.driverLoader = 'forge'
 apply from: '../driver.gradle'
 

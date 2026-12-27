@@ -147,12 +147,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['1.20.1', '1.21.1', '26.1.2', '26.2', '26.3']
+        minecraft: ['1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3']
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      # The vanilla servers need Java 17 (1.20.1), 21 (1.21.1) and 25 (26.1.2 and later); Gradle runs on 21.
+      # The vanilla servers need Java 17 (1.20.1), 21 (1.21.1 and 1.21.11) and 25 (26.1.2 and later); Gradle runs on 21.
       - name: Set up JDKs
         uses: actions/setup-java@v5
         with:

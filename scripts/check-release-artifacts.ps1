@@ -51,6 +51,40 @@ function Get-EntrypointClass {
     "$packagePath/$Loader/$className.class"
 }
 
+function Assert-FabricLoaderFloor {
+    # Fabric Loader reads JAVA_21 mixins from 0.15.10: an older one stops the game at startup.
+    param([string]$JarName, [string]$Metadata, [object]$MixinConfig)
+    if ($MixinConfig.compatibilityLevel -eq 'JAVA_17') { return }
+    if ($MixinConfig.compatibilityLevel -ne 'JAVA_21') {
+        throw "$JarName has mixins of compatibility level '$($MixinConfig.compatibilityLevel)': no known Fabric Loader floor for it."
+    }
+    $range = ($Metadata | ConvertFrom-Json).depends.fabricloader
+    if ($range -notmatch '^>=(\d+\.\d+\.\d+)$' -or [version]$Matches[1] -lt [version]'0.15.10') {
+        throw "$JarName accepts Fabric Loader $range, but its JAVA_21 mixins need 0.15.10."
+    }
+}
+
+function Assert-PackFormats {
+    # A pack that starts at data format 81 or lower needs the older fields next to min_format and
+    # max_format: without them the game logs an error and drops the mod's pack.
+    param([string]$JarName, [object]$Pack)
+    if ($null -eq $Pack.min_format) {
+        if ($Pack.pack_format -isnot [int] -and $Pack.pack_format -isnot [long]) { throw "$JarName`: pack.mcmeta gives no pack format." }
+        if ($Pack.pack_format -gt 81) { throw "$JarName`: pack.mcmeta gives format $($Pack.pack_format) without min_format and max_format." }
+        return
+    }
+    $min = @($Pack.min_format)[0]
+    if ($null -eq $Pack.max_format -or @($Pack.max_format)[0] -lt $min) { throw "$JarName`: pack.mcmeta has no max_format at or above min_format $min." }
+    if ($min -gt 81) { return }
+    if ($null -eq $Pack.pack_format -or $null -eq $Pack.supported_formats) {
+        throw "$JarName`: pack.mcmeta starts at format $min without pack_format and supported_formats."
+    }
+    $supported = @($Pack.supported_formats)
+    if ($supported[0] -ne $min -or $supported[-1] -ne @($Pack.max_format)[0] -or $Pack.pack_format -lt $min -or $Pack.pack_format -gt $supported[-1]) {
+        throw "$JarName`: pack.mcmeta has a pack_format or supported_formats that does not match min_format and max_format."
+    }
+}
+
 $testSources = Join-Path $ProjectRoot 'core/src/test/java'
 $testClassPrefixes = @(Get-ChildItem -LiteralPath $testSources -Recurse -Filter '*.java' -File | ForEach-Object {
         $relative = $_.FullName.Substring($testSources.Length + 1) -replace '\\', '/'
@@ -104,6 +138,11 @@ foreach ($band in (Get-VersionMatrix).bands) {
                         $class = "$packagePath/mixin/$mixin"
                         if ($mapped -notcontains $class) { throw "$($jar.Name): $($mixinConfig.refmap) has no entry for $class." }
                     }
+                }
+                if ($loaderName -eq 'fabric') { Assert-FabricLoaderFloor -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig }
+                if ($loaderName -eq 'forge') {
+                    $reader = New-Object System.IO.StreamReader($zip.GetEntry('pack.mcmeta').Open())
+                    try { Assert-PackFormats -JarName $jar.Name -Pack ($reader.ReadToEnd() | ConvertFrom-Json).pack } finally { $reader.Dispose() }
                 }
             } finally {
                 $zip.Dispose()

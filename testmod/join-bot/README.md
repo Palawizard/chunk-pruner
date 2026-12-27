@@ -17,11 +17,11 @@ This copy extends the second fix to every packet the client writes in the play p
 
 ## Packet ids and layouts
 
-One profile per protocol, in `JoinBotProfile.java`: 763 (1.20.1), 767 (1.21.1), 775 (26.1 to 26.1.2), 776 (26.2) and 777 (26.3).
+One profile per protocol, in `JoinBotProfile.java`: 763 (1.20.1), 767 (1.21.1), 774 (1.21.11), 775 (26.1 to 26.1.2), 776 (26.2) and 777 (26.3).
 
 - 1.20.1: ids are the registration order of the serverbound play packets in `ConnectionProtocol` (decompiled with Loom `genSources`). `move_player_pos_rot` is 21.
-- 1.21.1 and later: ids from the server's own report, `java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports` (`reports/packets.json`). `move_player_pos_rot` is 27 on 1.21.1 and 31 from 26.1, `client_tick_end` is 13 from 26.1 and does not exist on 1.21.1. The reports of 26.1, 26.1.1 and 26.1.2 are the same, and the ids the client uses are those of 26.2.
-- `PosRot` layout, checked in each version's `ServerboundMovePlayerPacket`: x, y and z as doubles, y rotation and x rotation as floats, then one byte. That byte is the on-ground boolean on 1.20.1 and 1.21.1 and a flag byte from 26.1 (bit 0 on ground, bit 1 horizontal collision). The client always sends 0.
+- 1.21.1 and later: ids from the server's own report, `java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports` (`reports/packets.json`). `move_player_pos_rot` is 27 on 1.21.1, 30 on 1.21.11 and 31 from 26.1, `client_tick_end` is 12 on 1.21.11 and 13 from 26.1, and does not exist on 1.21.1. The reports of 26.1, 26.1.1 and 26.1.2 are the same, and the ids the client uses are those of 26.2.
+- `PosRot` layout, checked in each version's `ServerboundMovePlayerPacket`: x, y and z as doubles, y rotation and x rotation as floats, then one byte. That byte is the on-ground boolean on 1.20.1 and 1.21.1 and a flag byte from 1.21.11 (bit 0 on ground, bit 1 horizontal collision). The client always sends 0.
 - Teleport acceptance, checked in each version's `ServerboundAcceptTeleportationPacket`: the teleport id alone up to 26.2; 26.3 adds the position and the rotation after it.
 
 The serverbound play ids kept from the original client (teleport accept, client information, keep-alive, pong, chunk batch received, player loaded) match the same sources and reports.

@@ -300,7 +300,7 @@ try {
     $boot263.Log = $log263.Substring(0, $lastDimension)
     Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
     # Until 26.2 the game logs "All dimensions are saved", so a log without it is an unfinished save.
-    foreach ($version in '26.1.2', '26.2') {
+    foreach ($version in '1.21.11', '26.1.2', '26.2') {
         $older = @{ Log = $log263.Replace('26.3', $version); LoadedLine = "[chunkpruner] loaded on fabric, band $version" }
         Test-Boot $older @('*did not finish saving the world*') "fails a $version server that did not log the end of the save"
         $older.Log += "`n[08:48:18] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved"
@@ -405,12 +405,40 @@ try {
     $message = Get-ErrorMessage { Save-Batch @(, @(3, 4)) }
     Assert-That (($message -like '*Failed to store chunk*') -and (@(Get-Content -LiteralPath $doneFile).Count -eq 2)) "Save-Batch does not record a batch with a lost chunk ($message)"
 
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-FabricLoaderFloor')))
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-PackFormats')))
+    $java21 = [pscustomobject]@{ compatibilityLevel = 'JAVA_21' }
+    $java17 = [pscustomobject]@{ compatibilityLevel = 'JAVA_17' }
+    $oldLoader = '{"depends": {"fabricloader": ">=0.15.0"}}'
+    $message = Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig $java21 }
+    Assert-That ($message -like '*accepts Fabric Loader >=0.15.0*') "Assert-FabricLoaderFloor refuses a loader that cannot read JAVA_21 mixins ($message)"
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig $java17 })) 'Assert-FabricLoaderFloor accepts that loader with JAVA_17 mixins'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata ($oldLoader -replace '0\.15\.0', '0.15.10') -MixinConfig $java21 })) 'Assert-FabricLoaderFloor accepts 0.15.10'
+    $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 75, "max_format": 94}' | ConvertFrom-Json) }
+    Assert-That ($message -like '*starts at format 75 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"
+    foreach ($pack in '{}', '{"pack_format": 94}', '{"min_format": 101}', '{"pack_format": 1, "supported_formats": [1, 2], "min_format": 64, "max_format": 94}') {
+        Assert-That ($null -ne (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats refuses $pack"
+    }
+    $message = Get-ErrorMessage { Assert-FabricLoaderFloor -JarName 'a.jar' -Metadata $oldLoader -MixinConfig ([pscustomobject]@{ compatibilityLevel = 'JAVA_99' }) }
+    Assert-That ($message -like '*no known Fabric Loader floor*') 'Assert-FabricLoaderFloor refuses a level it does not know'
+    foreach ($pack in '{"min_format": [101, 1], "max_format": 107}', '{"pack_format": 15}', '{"pack_format": 64, "supported_formats": [64, 94], "min_format": 64, "max_format": 94}') {
+        Assert-That ($null -eq (Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ($pack | ConvertFrom-Json) })) "Assert-PackFormats accepts $pack"
+    }
+
     $shellExe = (Get-Process -Id $PID).Path
     $sleeperArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', "'started'; Start-Sleep -Seconds 120"); RedirectStandardOutput = $serverOutput; PassThru = $true }
     if ($OnWindows) { $sleeperArgs.WindowStyle = 'Hidden' }
     $sleeper = Start-Process @sleeperArgs
     for ($i = 0; $i -lt 100 -and (Get-ServerOutput $dir) -notmatch 'started'; $i++) { Start-Sleep -Milliseconds 200 }
     Assert-That (-not $sleeper.HasExited -and (Get-ServerOutput $dir) -match 'started') 'Get-ServerOutput reads the output of a running server'
+    New-Item -ItemType Directory -Path (Join-Path $dir 'logs') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $dir 'bot-EndedBot.err.log') -Encoding ascii -Value 'no profile for protocol 1'
+    $endedArgs = @{ FilePath = $shellExe; ArgumentList = @('-NoProfile', '-Command', 'exit 1'); PassThru = $true }
+    if ($OnWindows) { $endedArgs.WindowStyle = 'Hidden' }
+    $ended = Start-Process @endedArgs
+    $ended.WaitForExit()
+    $message = Get-ErrorMessage { Wait-ServerLog -ServerDir $dir -Process $sleeper -Pattern 'logged in' -Seconds 30 -Client $ended -ClientName 'EndedBot' }
+    Assert-That ($message -like '*EndedBot ended before*no profile for protocol 1*') "Wait-ServerLog reports a join client that ended ($message)"
     Stop-ProcessTree $sleeper
     Assert-That $sleeper.HasExited 'Stop-ProcessTree kills a running process'
     Assert-That ($null -eq (Get-ErrorMessage { Stop-ProcessTree $sleeper })) 'Stop-ProcessTree accepts a process that already ended'

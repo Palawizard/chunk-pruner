@@ -202,7 +202,7 @@ public final class PrunerScreen extends Screen {
                 },
                 Texts.of("chunkpruner.backup.title"),
                 backupDescription(),
-                // 26.1.2 and later let the confirm button say what it starts; earlier versions say "and Load".
+                // 1.21.11 and later let the confirm button say what it starts; earlier versions say "and Load".
                 Texts.of("chunkpruner.backup.confirm"),
                 false));
     }
