@@ -17,7 +17,11 @@ class ReferenceWorldTest {
     @ParameterizedTest
     @CsvSource({
         "1.20.1, 3912, 3706, 158, 48",
+        "1.20.4, 3912, 3678, 194, 40",
+        "1.20.6, 3628, 3417, 171, 40",
         "1.21.1, 3702, 3343, 311, 48",
+        "1.21.8, 3693, 3170, 483, 40",
+        "1.21.10, 3702, 3117, 545, 40",
         "1.21.11, 3702, 3139, 523, 40",
         "26.1.2, 3702, 3115, 547, 40",
         "26.2, 3702, 3109, 553, 40",
@@ -39,7 +43,7 @@ class ReferenceWorldTest {
 
     /** The glass the bot placed in the explored strip made the game save those chunks again. */
     @ParameterizedTest
-    @CsvSource({"1.20.1", "1.21.1", "1.21.11", "26.1.2", "26.2", "26.3"})
+    @CsvSource({"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"})
     void chunksWithPlacedGlassHaveHighInhabitedTime(String name) throws Exception {
         List<Chunk> withGlass = ReferenceWorld.read(FixtureWorlds.committed(name)).chunks("region", false).stream()
                 .filter(c -> ReferenceWorld.hasBlock(c, "minecraft:glass"))
@@ -51,7 +55,18 @@ class ReferenceWorldTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"1.20.1, 3465", "1.21.1, 3955", "1.21.11, 4671", "26.1.2, 4790", "26.2, 4903", "26.3, 5023"})
+    @CsvSource({
+        "1.20.1, 3465",
+        "1.20.4, 3700",
+        "1.20.6, 3839",
+        "1.21.1, 3955",
+        "1.21.8, 4440",
+        "1.21.10, 4556",
+        "1.21.11, 4671",
+        "26.1.2, 4790",
+        "26.2, 4903",
+        "26.3, 5023"
+    })
     void levelDataHasTheVersionThatMadeIt(String name, int dataVersion) throws Exception {
         Map<String, Object> data =
                 ReferenceWorld.read(FixtureWorlds.committed(name)).level();
@@ -61,7 +76,7 @@ class ReferenceWorldTest {
 
     /** World spawn, the player's last position and its respawn point (set with /spawnpoint). */
     @ParameterizedTest
-    @CsvSource({"1.20.1", "1.21.1", "1.21.11", "26.1.2", "26.2", "26.3"})
+    @CsvSource({"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"})
     void eachWorldHasThreeOverworldPoints(String name) throws Exception {
         assertEquals(
                 3,

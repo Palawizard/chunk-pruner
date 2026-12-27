@@ -343,7 +343,9 @@ public final class ReferenceWorld {
             overworldPoints.add(chunkOf((int) Math.floor((Double) pos.get(0)), (int) Math.floor((Double) pos.get(2))));
         }
         if (player.get("respawn") instanceof Map<?, ?> respawn && respawn.get("pos") instanceof int[] pos) {
-            if ("minecraft:overworld".equals(respawn.get("dimension"))) {
+            // 1.21.8 leaves the dimension out when it is the overworld.
+            Object respawnDimension = respawn.get("dimension");
+            if (respawnDimension == null || "minecraft:overworld".equals(respawnDimension)) {
                 overworldPoints.add(chunkOf(pos[0], pos[2]));
             }
         } else if (player.get("SpawnX") instanceof Integer x && player.get("SpawnZ") instanceof Integer z) {

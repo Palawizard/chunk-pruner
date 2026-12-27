@@ -41,7 +41,11 @@ class WorldDataTest {
     @ParameterizedTest
     @CsvSource({
         "1.20.1, 3465, LEGACY",
+        "1.20.4, 3700, LEGACY",
+        "1.20.6, 3839, LEGACY",
         "1.21.1, 3955, LEGACY",
+        "1.21.8, 4440, LEGACY",
+        "1.21.10, 4556, LEGACY",
         "1.21.11, 4671, LEGACY",
         "26.1.2, 4790, DIMENSION_FOLDERS",
         "26.2, 4903, DIMENSION_FOLDERS",
@@ -71,7 +75,7 @@ class WorldDataTest {
 
     /** Singleplayer up to 1.21.11 writes the host player's data in level.dat, as Data.Player. */
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "1.21.11"})
+    @ValueSource(strings = {"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11"})
     void theHostPlayerInLevelDatIsRead(String name) throws Exception {
         Path world = FixtureWorlds.committed(name);
         Path playerFile;
