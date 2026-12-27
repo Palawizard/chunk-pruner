@@ -36,10 +36,11 @@ function Get-ReleaseJar {
 }
 
 function Get-MetadataPath {
-    param([string]$Loader)
+    param([string]$Loader, [string]$Minecraft)
     switch ($Loader) {
         'fabric' { 'fabric.mod.json' }
-        'neoforge' { 'META-INF/neoforge.mods.toml' }
+        # NeoForge reads neoforge.mods.toml from 20.5 on, mods.toml before.
+        'neoforge' { if ([version]$Minecraft -lt [version]'1.20.5') { 'META-INF/mods.toml' } else { 'META-INF/neoforge.mods.toml' } }
         default { 'META-INF/mods.toml' }
     }
 }
@@ -99,7 +100,7 @@ foreach ($band in (Get-VersionMatrix).bands) {
         $label = "$($band.id)/$loaderName"
         try {
             $jar = Get-ReleaseJar $band.loaders.$loaderName
-            $metadataPath = Get-MetadataPath $loaderName
+            $metadataPath = Get-MetadataPath -Loader $loaderName -Minecraft $band.compileTarget
             # The singleplayer screen (E2) and its texts; Forge builds the mod's resource pack only from a pack.mcmeta.
             $required = @($metadataPath, "$packagePath/core/ModInfo.class", (Get-EntrypointClass $loaderName),
                 "$packagePath/mixin/EditWorldScreenMixin.class", "$packagePath/client/PrunerScreen.class",
