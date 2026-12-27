@@ -39,6 +39,8 @@ tasks.named('test', Test) {
     // The test reader keeps the full NBT tree of every chunk of a world; the normal-terrain
     // worlds need more than the default 512 MB.
     maxHeapSize = '2g'
+    // Several test classes run a prune on each of the fixture worlds: half the cores share them.
+    maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
     systemProperty 'chunkpruner.fixtures', file('src/test/fixtures').absolutePath
     // ScreenTextsTest reads the bands' sources and their English texts.
     inputs.files(fileTree('../versions') {

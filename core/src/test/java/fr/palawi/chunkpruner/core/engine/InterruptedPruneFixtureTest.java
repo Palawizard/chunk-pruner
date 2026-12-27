@@ -43,6 +43,15 @@ import org.junit.jupiter.params.provider.MethodSource;
 class InterruptedPruneFixtureTest {
     private static final String NEVER = "none";
 
+    /** The storage files of a world and those an uninterrupted prune makes of it. */
+    private record Uninterrupted(Map<String, String> before, Map<String, String> after) {}
+
+    /** One uninterrupted prune per world, checked once and compared with every kill of that world. */
+    private static final Map<String, Uninterrupted> UNINTERRUPTED = new HashMap<>();
+
+    @TempDir
+    static Path cleanWorlds;
+
     @TempDir
     Path temp;
 
@@ -70,17 +79,9 @@ class InterruptedPruneFixtureTest {
     void anInterruptedPruneLeavesOldOrNewFilesAndResumes(String name, String event, int count, int delayMillis)
             throws Exception {
         Path original = FixtureWorlds.committed(name);
-        Map<String, String> before = storageFiles(original);
-        Path clean = FixtureWorlds.copy(original, temp.resolve("clean"));
-        Engine.run(settings(clean, Config.defaults(), RunMode.PRUNE));
-        Map<String, String> after = storageFiles(clean);
-        assertTrue(!before.equals(after), "the prune changes the world");
-        Set<Long> gone = keys(original);
-        gone.removeAll(keys(clean));
-        assertEquals(
-                Expected.compute(ReferenceWorld.read(original), Expected.Rules.defaults(), true).pruned,
-                gone,
-                "the uninterrupted prune removes exactly the chunks the test reader expects");
+        Uninterrupted reference = uninterrupted(name);
+        Map<String, String> before = reference.before();
+        Map<String, String> after = reference.after();
 
         Path world = FixtureWorlds.copy(original, temp.resolve("world"));
         boolean killed = runAndKill(world, event, count, delayMillis);
@@ -120,6 +121,28 @@ class InterruptedPruneFixtureTest {
                     !reported,
                     readJson(next.jsonReport()).get("warnings").toString().contains("resumed"));
         }
+    }
+
+    private static Uninterrupted uninterrupted(String name) throws Exception {
+        Uninterrupted known = UNINTERRUPTED.get(name);
+        if (known != null) {
+            return known;
+        }
+        Path original = FixtureWorlds.committed(name);
+        Map<String, String> before = storageFiles(original);
+        Path clean = FixtureWorlds.copy(original, cleanWorlds.resolve(name));
+        Engine.run(settings(clean, Config.defaults(), RunMode.PRUNE));
+        Map<String, String> after = storageFiles(clean);
+        assertTrue(!before.equals(after), "the prune changes the world");
+        Set<Long> gone = keys(original);
+        gone.removeAll(keys(clean));
+        assertEquals(
+                Expected.compute(ReferenceWorld.read(original), Expected.Rules.defaults(), true).pruned,
+                gone,
+                "the uninterrupted prune removes exactly the chunks the test reader expects");
+        Uninterrupted checked = new Uninterrupted(before, after);
+        UNINTERRUPTED.put(name, checked);
+        return checked;
     }
 
     /** Returns true when the child was killed before it finished. */
