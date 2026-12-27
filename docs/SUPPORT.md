@@ -21,7 +21,7 @@ The starting point is the band layout of Pala's Item Clear. It will change where
 | 1.20 to 1.20.1 | 1.20.1 | 17 | 47.x (1.20 on Forge 46.x needs its own band or a decision record) | yes | 47.1 fork |
 | 1.20.2 | 1.20.2 | 17 | 48.x | yes | 20.2.x |
 | 1.20.3 to 1.20.4 | 1.20.4 | 17 | 49.x (one major version for both patches) | yes | 20.4.x (beta builds only for 1.20.3) |
-| 1.20.5 to 1.20.6 | 1.20.6 | 21 | 50.x | yes | 20.6.x |
+| 1.20.5 to 1.20.6 | 1.20.6 | 21 | 50.x | yes | 20.6.x, from 20.6.10-beta (before it, NeoForge reports the data pack of every mod as missing from the second start) |
 | 1.21 to 1.21.4 | 1.21.1 | 21 | 52.x | yes | 21.1.x |
 | 1.21.5 to 1.21.8 | 1.21.8 | 21 | split: 1.21.5 (55.x) and 1.21.6 to 1.21.8 (58.x, EventBus 7) | yes | 21.8.x |
 | 1.21.9 to 1.21.10 | 1.21.10 | 21 | 60.x | yes | 21.10.x |
