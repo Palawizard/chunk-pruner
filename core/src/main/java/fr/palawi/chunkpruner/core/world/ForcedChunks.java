@@ -16,18 +16,18 @@ import java.util.zip.GZIPInputStream;
  * decompiled sources and in files the game wrote:
  *
  * <ul>
- *   <li>1.20.1 and 1.21.1, in {@code <dimension>/data/chunks.dat}, written by
+ *   <li>1.20.1 to 1.21.1, in {@code <dimension>/data/chunks.dat}, written by
  *       {@code ForcedChunksSavedData}: the chunks of {@code /forceload} in the long array
  *       {@code data.Forced}. Forge and NeoForge add the chunks forced by mods in
  *       {@code data.ForgeForced} and {@code data.ModForced}: lists of owners, each with a list
  *       {@code ModForced} of entries holding a {@code Chunk} long.
- *   <li>1.21.11 to 26.3, written by {@code TicketStorage}: every saved ticket in
+ *   <li>1.21.8 to 26.3, written by {@code TicketStorage}: every saved ticket in
  *       {@code data.tickets}, with a {@code chunk_pos} int array of two and a {@code type} such as
  *       {@code minecraft:forced}. NeoForge adds {@code data.neo_ticket_data}
  *       ({@code ForcedChunkManager.OwnedChunks}): a list of controllers, each with
  *       {@code block_chunks} and {@code entity_chunks}, whose {@code tickets} hold the chunks in the
  *       long lists {@code normal} and {@code natural_spawning}. The file is still
- *       {@code data/chunks.dat} on 1.21.11, and {@code data/minecraft/chunk_tickets.dat} from data
+ *       {@code data/chunks.dat} up to 1.21.11, and {@code data/minecraft/chunk_tickets.dat} from data
  *       version 4772 (26.1.2 to 26.3).
  * </ul>
  *
