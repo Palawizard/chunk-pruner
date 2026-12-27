@@ -184,7 +184,7 @@ Option considered: keeping the exception (ADR-CP-007), a smaller cost but a gues
 
 Status: Accepted.
 
-Every band hooks E1 and `/chunkpruner` with two mixins in the code shared by the bands: one at the head of `MinecraftServer.loadLevel()`, one at the end of the `Commands` constructor (ARCHITECTURE, Hook points). The loaders' own events are not used. Forge 1.20.1 needs MixinGradle 0.7.38 and the mixin annotation processor 0.8.5 at build time for its refmap; the other bands need no new build dependency, and no band gains a runtime dependency (ADR-003).
+Every band hooks E1 and `/chunkpruner` with two mixins in the code shared by the bands: one at the head of `MinecraftServer.loadLevel()`, one at the end of the `Commands` constructor (ARCHITECTURE, Hook points). The loaders' own events are not used. Forge 1.20.1 and 1.20.4 need MixinGradle 0.7.38 and the mixin annotation processor 0.8.5 at build time for their refmap; the other bands need no new build dependency, and no band gains a runtime dependency (ADR-003).
 
 Why: Fabric has no server startup or command event without Fabric API, which ADR-003 rules out, so Fabric needs mixins anyway. `loadLevel` is the same method on 1.20.1, 1.21.1 and 26.3 on every loader, and it runs before any level exists. One mixin per concern keeps the code the same everywhere, and the production-JAR smoke test runs it on the eight Tier A bands. The Forge and NeoForge command events fire from the same `Commands` constructor, so the mixin registers the command at the same point.
 

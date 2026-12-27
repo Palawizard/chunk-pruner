@@ -22,7 +22,7 @@ dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
-// Forge 47 runs with SRG names: the refmap maps the mixin targets to them.
+// Forge 49 runs with SRG names: the refmap maps the mixin targets to them.
 mixin {
     add sourceSets.main, 'chunkpruner.refmap.json'
 }
