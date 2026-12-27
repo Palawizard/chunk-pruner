@@ -19,7 +19,8 @@ The starting point is the band layout of Pala's Item Clear. It will change where
 | Band | Compiles against | Java | Forge | Fabric | NeoForge |
 |---|---|---|---|---|---|
 | 1.20 to 1.20.1 | 1.20.1 | 17 | 47.x (1.20 on Forge 46.x needs its own band or a decision record) | yes | 47.1 fork |
-| 1.20.2 to 1.20.4 | 1.20.4 | 17 | 49.x | yes | 20.4.x |
+| 1.20.2 | 1.20.2 | 17 | 48.x | yes | 20.2.x |
+| 1.20.3 to 1.20.4 | 1.20.4 | 17 | 49.x (one major version for both patches) | yes | 20.4.x (beta builds only for 1.20.3) |
 | 1.20.5 to 1.20.6 | 1.20.6 | 21 | 50.x | yes | 20.6.x |
 | 1.21 to 1.21.4 | 1.21.1 | 21 | 52.x | yes | 21.1.x |
 | 1.21.5 to 1.21.8 | 1.21.8 | 21 | split: 1.21.5 (55.x) and 1.21.6 to 1.21.8 (58.x, EventBus 7) | yes | 21.8.x |
@@ -31,6 +32,8 @@ The starting point is the band layout of Pala's Item Clear. It will change where
 | 26.4 to 26.4.1 | 26.4.1 | 25 | one major version per patch: 26.4 (67.x) and 26.4.1 (68.x), no recommended build | yes | beta builds only |
 
 Loader versions were checked on 2026-10-31 against the Fabric meta API, the Forge Maven and the NeoForge Maven, and the 26.x rows again on 2026-12-18. Minecraft 26.4 and 26.4.1 are released, but their band waits for a stable NeoForge build. Re-check every row before each release.
+
+1.20.2 is a band of its own because the singleplayer screen of the later bands does not run on it: `EditWorldScreen` still places its buttons as on 1.20.1, and `BackupConfirmScreen` still takes the parent screen (checked in the decompiled sources on 2026-12-24).
 
 The 26.1 patches are a band of their own because the code of 26.2 does not compile on them: `setScreen` is still a method of `Minecraft` there (checked on 2026-12-17). The bands are built and tested on 26.1.2 only, and their JARs declare that version alone.
 
@@ -44,7 +47,7 @@ Each band pins its own Gradle wrapper and compiles through a Java toolchain (17,
 
 | Projects | Gradle | Gradle runs on |
 |---|---|---|
-| ForgeGradle 6 bands (Forge 1.20.1 and 1.21.1) | 8.14 | Java 21 (Gradle 8.14 supports Java 24 at most) |
+| ForgeGradle 6 bands (Forge 1.20.1, 1.20.4 and 1.21.1) | 8.14 | Java 21 (Gradle 8.14 supports Java 24 at most) |
 | Every other band | 9.x | Java 25 (required by Fabric Loom 1.18 and later, and by Fabric from Minecraft 26.1) |
 | `core/` | 9.x | Java 21 |
 
@@ -61,7 +64,7 @@ This is a map of where code usually breaks between versions. It is not a guarant
 | From | Change |
 |---|---|
 | 1.20.2 | Login gained a configuration phase, and player placement moved to the configuration listener. |
-| 1.20.5 | Item stacks use data components. Java 21. LZ4 region compression option. NeoForge renamed its metadata file to `neoforge.mods.toml` (NeoForge 20.4 still reads `META-INF/mods.toml`). |
+| 1.20.5 | Item stacks use data components. Java 21. LZ4 region compression option. NeoForge renamed its metadata file to `neoforge.mods.toml` (NeoForge 20.4 still reads `META-INF/mods.toml`). Forge 50 ships Mixin 0.8.5, which refuses the `JAVA_21` compatibility level, so its mixin config says `JAVA_17`. |
 | 1.21 | `ResourceLocation` is built through factory methods. |
 | 1.21.5 | NBT getters return `Optional` or take defaults. Forge 55 predates EventBus 7. |
 | 1.21.6 | Entity persistence uses `ValueInput` and `ValueOutput`. Forge moves to EventBus 7. |
