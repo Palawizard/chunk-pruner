@@ -98,6 +98,12 @@ class InterruptedPruneFixtureTest {
             rewritten += fresh && !old ? 1 : 0;
         }
         boolean journal = Files.exists(world.resolve("chunkpruner/journal.json"));
+        if (!event.equals(NEVER)) {
+            assertTrue(killed, "the prune reached " + event + " and was killed there");
+        }
+        if (event.equals(RunListener.FILE_REWRITTEN) || event.equals(RunListener.REGION_DONE)) {
+            assertTrue(journal && rewritten > 0, "killed with a part of the files rewritten");
+        }
         if (event.equals(RunListener.BACKUP_WRITTEN)) {
             assertTrue(killed && !journal && rewritten == 0, "killed before the journal: nothing changed");
         }
@@ -130,7 +136,7 @@ class InterruptedPruneFixtureTest {
         }
         Path original = FixtureWorlds.committed(name);
         Map<String, String> before = storageFiles(original);
-        Path clean = FixtureWorlds.copy(original, cleanWorlds.resolve(name));
+        Path clean = FixtureWorlds.copy(original, Files.createTempDirectory(cleanWorlds, name));
         Engine.run(settings(clean, Config.defaults(), RunMode.PRUNE));
         Map<String, String> after = storageFiles(clean);
         assertTrue(!before.equals(after), "the prune changes the world");

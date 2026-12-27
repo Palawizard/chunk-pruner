@@ -105,6 +105,59 @@ class WorldDataTest {
         assertEquals(Set.of(UUID.fromString(playerFile.getFileName().toString().replace(".dat", ""))), host.players());
     }
 
+    /**
+     * Every point of the committed worlds is in the overworld, and an absent dimension means the
+     * overworld too: a dimension the reader missed would pass unseen. Here each point of the real
+     * files is moved to the Nether, where the version writes its dimension.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "1.20.4, , SpawnDimension",
+        "1.21.1, , SpawnDimension",
+        "1.21.8, , respawn",
+        "1.21.10, spawn, respawn",
+        "26.3, spawn, respawn"
+    })
+    void pointsInAnotherDimensionKeepIt(String name, String spawnKey, String respawnKey) throws Exception {
+        Path world = FixtureWorlds.copy(FixtureWorlds.committed(name), temp.resolve("world"));
+        List<ProtectedPoint> before = WorldData.read(world).protectedPoints();
+        String nether = "minecraft:the_nether";
+
+        Map<String, Object> root = new LinkedHashMap<>(readGzip(world.resolve("level.dat")));
+        if (spawnKey != null) {
+            Map<String, Object> level = new LinkedHashMap<>(ReferenceNbt.compound(root, "Data"));
+            Map<String, Object> spawn = new LinkedHashMap<>(ReferenceNbt.compound(level, spawnKey));
+            spawn.put("dimension", nether);
+            level.put(spawnKey, spawn);
+            root.put("Data", level);
+            ReferenceNbtWriter.writeGzip(world.resolve("level.dat"), root);
+        }
+        Path playerFile;
+        try (Stream<Path> files = Files.list(WorldData.read(world).layout().playerDataFolder(world))) {
+            playerFile =
+                    files.filter(f -> f.toString().endsWith(".dat")).findFirst().orElseThrow();
+        }
+        Map<String, Object> player = new LinkedHashMap<>(readGzip(playerFile));
+        player.put("Dimension", nether);
+        if (respawnKey.equals("respawn")) {
+            Map<String, Object> respawn = new LinkedHashMap<>(ReferenceNbt.compound(player, respawnKey));
+            respawn.put("dimension", nether);
+            player.put(respawnKey, respawn);
+        } else {
+            player.put(respawnKey, nether);
+        }
+        ReferenceNbtWriter.writeGzip(playerFile, player);
+
+        DimensionId spawnDimension = spawnKey == null ? DimensionId.OVERWORLD : DimensionId.NETHER;
+        List<ProtectedPoint> after = WorldData.read(world).protectedPoints();
+        assertEquals(
+                List.of(spawnDimension, DimensionId.NETHER, DimensionId.NETHER),
+                after.stream().map(ProtectedPoint::dimension).toList());
+        assertEquals(
+                before.stream().map(p -> p.chunkX() + " " + p.chunkZ()).toList(),
+                after.stream().map(p -> p.chunkX() + " " + p.chunkZ()).toList());
+    }
+
     private static Map<String, Object> readGzip(Path file) throws Exception {
         try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(file))) {
             return ReferenceNbt.readRoot(in.readAllBytes());
