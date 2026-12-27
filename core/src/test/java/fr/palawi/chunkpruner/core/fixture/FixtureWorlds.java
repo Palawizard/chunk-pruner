@@ -67,7 +67,7 @@ public final class FixtureWorlds {
         return result;
     }
 
-    /** Copies a fixture world to {@code target}, which must not exist yet. */
+    /** Copies a fixture world to {@code target}, which must be empty or not exist yet. */
     public static Path copy(Path world, Path target) throws IOException {
         try (Stream<Path> files = Files.walk(world)) {
             for (Path source : files.sorted().toList()) {
