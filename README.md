@@ -20,7 +20,7 @@ Chunk Pruner is a Minecraft mod for Forge, NeoForge and Fabric that trims a worl
 
 Every chunk records how long players have spent near it, its `InhabitedTime`. Chunks that were only seen from a distance, while flying with a high view distance or during pregeneration, stay at zero and usually make up most of a world's size, and of its backups. The game generates them again from the same seed when someone goes there. Areas pruned after new worldgen mods were added get the new generation.
 
-The usual way is to open the world in MCA Selector, filter on `InhabitedTime` and delete the selection by hand. Chunk Pruner does the same job inside the server with fixed rules. A dry run writes a report before anything changes, and a prune backs up every file it rewrites.
+The usual way is to open the world in MCA Selector, filter on `InhabitedTime` and delete the selection by hand. Chunk Pruner does the same job inside the server with fixed rules. A dry run writes a report before anything changes, and by default a prune backs up every file it rewrites.
 
 ## What it keeps
 
@@ -61,16 +61,16 @@ The full rules are in [docs/SPEC.md](docs/SPEC.md).
    | 26.2 | `26.2` | yes | yes | yes |
    | 26.3 | `26.3` | yes | yes | yes |
 
-   The versions left out never had a stable build of that loader.
+   The versions left out never had a stable build of that loader. 26.4 will come once NeoForge has one for it.
 
-2. Put it in the server's `mods` folder. On a client it is optional: it adds the singleplayer screen, and the commands and startup runs also work in singleplayer.
+2. Put it in the server's `mods` folder. On a client it is optional: it adds the singleplayer screen, and the commands (with cheats on) and startup runs also work in singleplayer.
 3. Start the server once to create `config/chunkpruner.json`.
 
 Java 17 up to 1.20.4, 21 from 1.20.5 to 1.21.11, and 25 from 26.1, as Minecraft itself requires. The loader versions are in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Usage
 
-Always start with a dry run: it only writes a report to `<world>/chunkpruner/reports/`. A prune copies every file it changes to `<world>/chunkpruner/backups/<run>` first. To undo a run, follow the `restore.txt` of its backup. If a run is interrupted, the next one finishes it first.
+Always start with a dry run: it only writes a report to `<world>/chunkpruner/reports/`. Unless `backup` is `false` in the config, a prune first copies every file it changes to `<world>/chunkpruner/backups/<run>`. To undo a run, follow the `restore.txt` of its backup. If a run is interrupted, the next one finishes it first.
 
 On a server, schedule a run and restart:
 
