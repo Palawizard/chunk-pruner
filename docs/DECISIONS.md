@@ -202,7 +202,7 @@ Why: Modrinth withheld the project from its public listing in December 2026. A r
 
 Status: Accepted (2026-12-30). Supersedes ADR-010.
 
-In `versions/version-matrix.json`, `bandRange` is every Minecraft patch a band is meant to cover, and the `minecraft` list of each of its loaders is what the JAR of that loader accepts. A patch joins a list once it passes the production-JAR smoke test on that loader. The lists differ between the loaders of a band because a loader may have no stable build for a patch; `docs/SUPPORT.md` names these patches.
+In `versions/version-matrix.json`, `bandRange` is every Minecraft patch a band is meant to cover, and the `minecraft` list of each of its loaders is what the JAR of that loader accepts. A patch stays in a list only if it passes the production-JAR smoke test on that loader. The lists differ between the loaders of a band because a loader may have no stable build for a patch; `docs/SUPPORT.md` names these patches.
 
 A server that hangs after it saved its world does not keep a patch out when it hangs without the mod too. That is the case of Forge 1.21 and 1.21.9 (`docs/TESTING.md`, Proven patches).
 
