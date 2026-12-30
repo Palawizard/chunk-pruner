@@ -29,6 +29,8 @@ Side: required on the server and in singleplayer; optional on the client, where 
 | 26.3 | 26.3 | 25 | 66.x | yes | 26.3.0.x |
 | 26.4 to 26.4.1 | 26.4.1 | 25 | one major version per patch: 26.4 (67.x) and 26.4.1 (68.x), no recommended build | yes | beta builds only |
 
+The Fabric files ask for Fabric Loader 0.15.0 or later up to 1.20.4, 0.15.10 from 1.20.5 to 1.21.11, and 0.20.1 from 26.1.
+
 On 1.21 and 1.21.9, a Forge server can stay running after `stop`, once its world is saved. It happens now and then, with or without this mod, and Forge has no fixed build for these two versions (`docs/TESTING.md`, Proven patches). Kill the process then.
 
 Patches left out, because the loader never had a stable build for them:

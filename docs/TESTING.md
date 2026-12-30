@@ -101,7 +101,7 @@ A Forge or NeoForge cell has the last build of the patch and the first one the J
 
 The JAR also accepts the first build of NeoForge's fork, 47.1.5, but that one does not start, with or without the mod: its launcher stops on "Duplicate key".
 
-The smoke test only starts dedicated servers. E1 on the integrated server of singleplayer goes through the same `loadLevel` hook (ARCHITECTURE, Hook points), but it has not run in game yet.
+The smoke test only starts dedicated servers. E1 on the integrated server of singleplayer goes through the same `loadLevel` hook (ARCHITECTURE, Hook points). The real client check covers it (Singleplayer screen with the real client, step 7).
 
 On boots 1 to 4 the server must also save its world and exit with code 0 within 60 s of the RCON `stop`. Otherwise the smoke test kills it and fails, and its report lists every problem of the boot.
 

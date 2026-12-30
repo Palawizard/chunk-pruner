@@ -489,7 +489,6 @@ jobs:
           files: |
             release/**/*.jar
             release/SHA256SUMS.txt
-          prerelease: true
           fail_on_unmatched_files: true
           overwrite_files: false
 
@@ -526,7 +525,7 @@ jobs:
           files: release/${{ matrix.artifact }}-*.jar
           name: Chunk Pruner ${{ steps.meta.outputs.version }} for ${{ matrix.target }} (${{ matrix.loaderName }})
           version: ${{ steps.meta.outputs.version }}+${{ matrix.target }}-${{ matrix.loader }}
-          version-type: beta
+          version-type: release
           changelog-file: .github/release-notes/${{ github.ref_name }}.md
           loaders: ${{ matrix.loader }}
           game-versions: ${{ matrix.game }}
