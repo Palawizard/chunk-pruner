@@ -1,0 +1,31 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'com.diffplug.spotless' version '8.11.0'
+}
+
+apply from: '../shared/band.gradle'
+
+repositories {
+    mavenCentral()
+}
+
+// ModDevGradle cannot set up NeoForge 20.2, which has no moddev bundle. The mod calls the loader and
+// Minecraft, never NeoForge itself, so the band compiles against Minecraft alone (NeoForm), the loader
+// (FML) of neo_version and Mixin.
+dependencies {
+    compileOnly "net.neoforged.fancymodloader:core:${project.fml_version}"
+    compileOnly "net.neoforged.fancymodloader:language-java:${project.fml_version}"
+    compileOnly "net.neoforged.fancymodloader:loader:${project.fml_version}"
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+}
+
+neoForge {
+    neoFormVersion = project.neoform_version
+
+    mods {
+        chunkpruner {
+            sourceSet sourceSets.main
+        }
+    }
+}
