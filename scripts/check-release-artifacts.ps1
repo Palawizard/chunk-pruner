@@ -75,6 +75,20 @@ function Assert-ForgeMixinLevel {
     }
 }
 
+function Assert-LoaderFloor {
+    # The first builds of some loaders have a fault that this mod meets (docs/TESTING.md, In-game
+    # scenarios): the metadata must refuse them.
+    param([string]$JarName, [string]$Loader, [string]$Minecraft, [string]$Metadata)
+    $floor = @{ 'neoforge 1.20.4' = '20.4.45'; 'neoforge 1.20.6' = '20.6.10'; 'forge 1.21.10' = '60.0.11' }["$Loader $Minecraft"]
+    if (-not $floor) { return }
+    if ($Metadata -notmatch "(?m)^modId\s*=\s*`"$Loader`"[^\[]*?^versionRange\s*=\s*`"\[([^,`"]+),") { throw "$JarName`: no lowest $Loader version in its dependencies." }
+    $lowest = $Matches[1]
+    $numbers = $lowest -replace '-beta$', ''
+    if ($numbers -notmatch '^\d+(\.\d+)+$' -or [version]$numbers -lt [version]$floor) {
+        throw "$JarName accepts $Loader $lowest, but the builds before $floor have a fault: see docs/TESTING.md."
+    }
+}
+
 function Assert-PackFormats {
     # A pack that starts at resource format 64 or lower needs the older fields next to min_format and
     # max_format: without them the game logs an error and drops the mod's pack. From 65 the client
@@ -154,6 +168,7 @@ foreach ($band in (Get-VersionMatrix).bands) {
                     }
                 }
                 if ($loaderName -eq 'fabric') { Assert-FabricLoaderFloor -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig }
+                Assert-LoaderFloor -JarName $jar.Name -Loader $loaderName -Minecraft $band.compileTarget -Metadata $metadata
                 if ($loaderName -eq 'forge') {
                     Assert-ForgeMixinLevel -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig
                     $reader = New-Object System.IO.StreamReader($zip.GetEntry('pack.mcmeta').Open())

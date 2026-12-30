@@ -421,6 +421,16 @@ try {
     Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata $forge50 -MixinConfig $java17 })) 'Assert-ForgeMixinLevel accepts JAVA_17 mixins there'
     Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata ($forge50 -replace '50', '52') -MixinConfig $java21 })) 'Assert-ForgeMixinLevel accepts JAVA_21 mixins from Forge 52'
     Assert-That ($null -ne (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata 'modLoader = "javafml"' -MixinConfig $java21 })) 'Assert-ForgeMixinLevel refuses a metadata file without a lowest version'
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-LoaderFloor')))
+    foreach ($case in @('neoforge', '1.20.4', '20.4', '20.4.45-beta'), @('neoforge', '1.20.6', '20.6.9-beta', '20.6.10-beta'), @('forge', '1.21.10', '60', '60.0.11')) {
+        $loader, $minecraft, $tooLow, $lowest = $case
+        $dependencies = "[[dependencies.chunkpruner]]`nmodId = `"$loader`"`nversionRange = `"[RANGE,)`"`n[[dependencies.chunkpruner]]`nmodId = `"minecraft`"`nversionRange = `"[$minecraft]`"`n"
+        $message = Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader $loader -Minecraft $minecraft -Metadata ($dependencies -creplace 'RANGE', $tooLow) }
+        Assert-That ($message -like "*accepts $loader $tooLow, but*") "Assert-LoaderFloor refuses $loader $tooLow for $minecraft ($message)"
+        Assert-That ($null -eq (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader $loader -Minecraft $minecraft -Metadata ($dependencies -creplace 'RANGE', $lowest) })) "Assert-LoaderFloor accepts $loader $lowest"
+        Assert-That ($null -ne (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader $loader -Minecraft $minecraft -Metadata 'modLoader = "javafml"' })) "Assert-LoaderFloor refuses $loader metadata without a range"
+    }
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader forge -Minecraft 1.21.8 -Metadata '' })) 'Assert-LoaderFloor leaves the other bands alone'
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Get-MetadataPath')))
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.4) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.4'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.6) -eq 'META-INF/neoforge.mods.toml') 'Get-MetadataPath gives neoforge.mods.toml from NeoForge 20.6'
