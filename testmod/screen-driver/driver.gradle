@@ -7,7 +7,8 @@ ext.band = new Properties()
 file("../../../versions/${mcVersion}-${driverLoader}/gradle.properties").withInputStream { band.load(it) }
 def javaRelease = band.java_release as int
 // The driver's own sources for this version, or those of the version the band shares its code with.
-def gameVersion = file("../src/mc${mcVersion}").exists() ? mcVersion : (band.common_version ?: mcVersion)
+// 1.20.2 has its own band code, but the driver runs there as on 1.20.1.
+def gameVersion = file("../src/mc${mcVersion}").exists() ? mcVersion : mcVersion == '1.20.2' ? '1.20.1' : band.common_version
 
 sourceSets.main {
     java.srcDirs = ['../src/main/java', "../src/mc${gameVersion}/java", "../src/${driverLoader}/java"]
@@ -29,7 +30,7 @@ processResources {
         expand loader_version_range: band.loader_version_range
     }
     // NeoForge reads neoforge.mods.toml from 20.5 on, mods.toml before.
-    if (driverLoader == 'neoforge' && mcVersion == '1.20.4') {
+    if (driverLoader == 'neoforge' && mcVersion in ['1.20.2', '1.20.4']) {
         rename 'neoforge.mods.toml', 'mods.toml'
     }
 }

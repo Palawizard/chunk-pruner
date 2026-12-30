@@ -10,6 +10,7 @@ authors = "${mod_authors}"
 description = '''
 ${mod_description}
 '''
+displayTest = "IGNORE_SERVER_VERSION"
 
 [[mixins]]
 config = "chunkpruner.mixins.json"

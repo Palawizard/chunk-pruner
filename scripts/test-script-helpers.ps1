@@ -300,7 +300,7 @@ try {
     $boot263.Log = $log263.Substring(0, $lastDimension)
     Test-Boot $boot263 @('*did not save the_nether when it stopped*') 'fails a 26.3 server that stopped during the save'
     # Until 26.2 the game logs "All dimensions are saved", so a log without it is an unfinished save.
-    foreach ($version in '1.20.4', '1.20.6', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2') {
+    foreach ($version in '1.20.2', '1.20.4', '1.20.6', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2') {
         $older = @{ Log = $log263.Replace('26.3', $version); LoadedLine = "[chunkpruner] loaded on fabric, band $version" }
         Test-Boot $older @('*did not finish saving the world*') "fails a $version server that did not log the end of the save"
         $older.Log += "`n[08:48:18] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved"
@@ -422,7 +422,7 @@ try {
     Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata ($forge50 -replace '50', '52') -MixinConfig $java21 })) 'Assert-ForgeMixinLevel accepts JAVA_21 mixins from Forge 52'
     Assert-That ($null -ne (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata 'modLoader = "javafml"' -MixinConfig $java21 })) 'Assert-ForgeMixinLevel refuses a metadata file without a lowest version'
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-LoaderFloor')))
-    foreach ($case in @('neoforge', '1.20.4', '20.4', '20.4.45-beta'), @('neoforge', '1.20.6', '20.6.9-beta', '20.6.10-beta'), @('forge', '1.21.10', '60', '60.0.11')) {
+    foreach ($case in @('neoforge', '1.20.2', '20.2.62-beta', '20.2.63-beta'), @('neoforge', '1.20.4', '20.4', '20.4.45-beta'), @('neoforge', '1.20.6', '20.6.9-beta', '20.6.10-beta'), @('forge', '1.21.10', '60', '60.0.11')) {
         $loader, $minecraft, $tooLow, $lowest = $case
         $dependencies = "[[dependencies.chunkpruner]]`nmodId = `"$loader`"`nversionRange = `"[RANGE,)`"`n[[dependencies.chunkpruner]]`nmodId = `"minecraft`"`nversionRange = `"[$minecraft]`"`n"
         $message = Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader $loader -Minecraft $minecraft -Metadata ($dependencies -creplace 'RANGE', $tooLow) }
@@ -432,8 +432,15 @@ try {
     }
     Assert-That ($null -eq (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader forge -Minecraft 1.21.8 -Metadata '' })) 'Assert-LoaderFloor leaves the other bands alone'
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Get-MetadataPath')))
+    Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.2) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.2'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.4) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.4'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.6) -eq 'META-INF/neoforge.mods.toml') 'Get-MetadataPath gives neoforge.mods.toml from NeoForge 20.6'
+
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-DisplayTest')))
+    $message = Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "[[mods]]`nmodId = `"chunkpruner`"`n" }
+    Assert-That ($message -like '*no displayTest*') "Assert-DisplayTest refuses metadata without displayTest ($message)"
+    Assert-That ($null -ne (Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "displayTest = `"MATCH_VERSION`"" })) 'Assert-DisplayTest refuses another value'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "[[mods]]`ndisplayTest = `"IGNORE_SERVER_VERSION`"`n" })) 'Assert-DisplayTest accepts IGNORE_SERVER_VERSION'
 
     $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 64, "max_format": 94}' | ConvertFrom-Json) }
     Assert-That ($message -like '*starts at format 64 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"

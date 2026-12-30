@@ -79,13 +79,23 @@ function Assert-LoaderFloor {
     # The first builds of some loaders have a fault that this mod meets (docs/TESTING.md, In-game
     # scenarios): the metadata must refuse them.
     param([string]$JarName, [string]$Loader, [string]$Minecraft, [string]$Metadata)
-    $floor = @{ 'neoforge 1.20.4' = '20.4.45'; 'neoforge 1.20.6' = '20.6.10'; 'forge 1.21.10' = '60.0.11' }["$Loader $Minecraft"]
+    $floor = @{ 'neoforge 1.20.2' = '20.2.63'; 'neoforge 1.20.4' = '20.4.45'; 'neoforge 1.20.6' = '20.6.10'; 'forge 1.21.10' = '60.0.11' }["$Loader $Minecraft"]
     if (-not $floor) { return }
     if ($Metadata -notmatch "(?m)^modId\s*=\s*`"$Loader`"[^\[]*?^versionRange\s*=\s*`"\[([^,`"]+),") { throw "$JarName`: no lowest $Loader version in its dependencies." }
     $lowest = $Matches[1]
     $numbers = $lowest -replace '-beta$', ''
     if ($numbers -notmatch '^\d+(\.\d+)+$' -or [version]$numbers -lt [version]$floor) {
         throw "$JarName accepts $Loader $lowest, but the builds before $floor have a fault: see docs/TESTING.md."
+    }
+}
+
+function Assert-DisplayTest {
+    # Forge, NeoForge 20.2 and the first builds of NeoForge 20.4 compare the mods of the client with
+    # those of the server in the multiplayer list. Without this line a server with the mod shows as
+    # incompatible to a client without it, and the reverse.
+    param([string]$JarName, [string]$Metadata)
+    if ($Metadata -notmatch '(?m)^displayTest\s*=\s*"IGNORE_SERVER_VERSION"') {
+        throw "$JarName`: mods.toml has no displayTest = `"IGNORE_SERVER_VERSION`"."
     }
 }
 
@@ -128,11 +138,13 @@ foreach ($band in (Get-VersionMatrix).bands) {
         try {
             $jar = Get-ReleaseJar $band.loaders.$loaderName
             $metadataPath = Get-MetadataPath -Loader $loaderName -Minecraft $band.compileTarget
-            # The singleplayer screen (E2) and its texts; Forge builds the mod's resource pack only from a pack.mcmeta.
+            # The singleplayer screen (E2) and its texts.
             $required = @($metadataPath, "$packagePath/core/ModInfo.class", (Get-EntrypointClass $loaderName),
                 "$packagePath/mixin/EditWorldScreenMixin.class", "$packagePath/client/PrunerScreen.class",
                 'assets/chunkpruner/lang/en_us.json')
-            if ($loaderName -eq 'forge') { $required += 'pack.mcmeta' }
+            # Forge builds the mod's resource pack only from a pack.mcmeta, as NeoForge does before 20.4.45.
+            $needsPack = $loaderName -eq 'forge' -or ($loaderName -eq 'neoforge' -and $band.compileTarget -eq '1.20.2')
+            if ($needsPack) { $required += 'pack.mcmeta' }
             $zip = [System.IO.Compression.ZipFile]::OpenRead($jar.FullName)
             try {
                 $entries = @($zip.Entries | ForEach-Object { $_.FullName })
@@ -151,7 +163,7 @@ foreach ($band in (Get-VersionMatrix).bands) {
                 try { $metadata = $reader.ReadToEnd() } finally { $reader.Dispose() }
                 $reader = New-Object System.IO.StreamReader($zip.GetEntry('META-INF/MANIFEST.MF').Open())
                 try { $manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
-                # A band that runs with other names than the ones it is written in (Forge 1.20.1 and
+                # A band that runs with other names than the ones it is written in (Forge 1.20.1 to
                 # 1.20.4, SRG) needs a refmap entry for each mixin that targets a method by name, or
                 # the mixin finds no target in the game. CommandsMixin targets a constructor and has no entry.
                 $reader = New-Object System.IO.StreamReader($zip.GetEntry('chunkpruner.mixins.json').Open())
@@ -169,8 +181,11 @@ foreach ($band in (Get-VersionMatrix).bands) {
                 }
                 if ($loaderName -eq 'fabric') { Assert-FabricLoaderFloor -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig }
                 Assert-LoaderFloor -JarName $jar.Name -Loader $loaderName -Minecraft $band.compileTarget -Metadata $metadata
+                if ($metadataPath -eq 'META-INF/mods.toml') { Assert-DisplayTest -JarName $jar.Name -Metadata $metadata }
                 if ($loaderName -eq 'forge') {
                     Assert-ForgeMixinLevel -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig
+                }
+                if ($needsPack) {
                     $reader = New-Object System.IO.StreamReader($zip.GetEntry('pack.mcmeta').Open())
                     try { Assert-PackFormats -JarName $jar.Name -Pack ($reader.ReadToEnd() | ConvertFrom-Json).pack } finally { $reader.Dispose() }
                 }

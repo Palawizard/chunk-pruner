@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('1.20.1', '1.20.4', '1.20.6', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.20.2', '1.20.4', '1.20.6', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft,
     # Folder name under core/src/test/fixtures/worlds. Defaults to the Minecraft version.
     [string]$Name,
@@ -73,6 +73,7 @@ Write-VanillaServerConfig -ServerDir $serverDir -Properties $properties
 # Entity data as each version writes it in commands (checked in the decompiled sources).
 $keepSyntax = @{
     '1.20.1' = @{ PackMeta = '{"pack":{"pack_format":15,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",Count:1b}'; Boat = 'boat'; Leash = { param($x, $y, $z) "Leash:{X:$x,Y:$y,Z:$z}" }; LeashTo = 'Leash'; Elytra = 'Item:{id:"minecraft:elytra",Count:1b}' }
+    '1.20.2' = @{ PackMeta = '{"pack":{"pack_format":18,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",Count:1b}'; Boat = 'boat'; Leash = { param($x, $y, $z) "Leash:{X:$x,Y:$y,Z:$z}" }; LeashTo = 'Leash'; Elytra = 'Item:{id:"minecraft:elytra",Count:1b}' }
     '1.20.4' = @{ PackMeta = '{"pack":{"pack_format":26,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",Count:1b}'; Boat = 'boat'; Leash = { param($x, $y, $z) "Leash:{X:$x,Y:$y,Z:$z}" }; LeashTo = 'Leash'; Elytra = 'Item:{id:"minecraft:elytra",Count:1b}' }
     '1.20.6' = @{ PackMeta = '{"pack":{"pack_format":41,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
     '1.21.1' = @{ PackMeta = '{"pack":{"pack_format":48,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }

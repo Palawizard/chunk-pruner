@@ -3,7 +3,7 @@ param(
     # The band JAR of that version and loader, loaded in the real client.
     [Parameter(Mandatory)]
     [string]$Jar,
-    [ValidateSet('1.20.1', '1.20.4', '1.20.6', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.20.2', '1.20.4', '1.20.6', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft = '1.21.1',
     [ValidateSet('fabric', 'forge', 'neoforge')]
     [string]$Loader = 'fabric',
@@ -65,7 +65,7 @@ switch ($Loader) {
     'fabric' { $version = "fabric:${Minecraft}:$($bandProps['fabric_loader_version'])"; $driverProject = '' }
     'forge' {
         $version = "forge::$Minecraft-$($bandProps['forge_version'])"
-        $driverProject = if ($Minecraft -in '1.20.1', '1.20.4', '1.21.1') { 'forge' } else { 'forge-26.3' }
+        $driverProject = if ($Minecraft -in '1.20.1', '1.20.2', '1.20.4', '1.21.1') { 'forge' } else { 'forge-26.3' }
     }
     'neoforge' { $version = "neoforge::$($bandProps['neo_version'])"; $driverProject = 'neoforge' }
 }

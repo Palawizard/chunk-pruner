@@ -13,11 +13,12 @@ import java.util.stream.Stream;
  * when {@code chunkpruner.generatedWorlds} names their folder.
  */
 public final class FixtureWorlds {
-    public static final List<String> COMMITTED =
-            List.of("1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3");
+    public static final List<String> COMMITTED = List.of(
+            "1.20.1", "1.20.2", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3");
     /** The worlds of the keep plan: a village, entities, a forced chunk and a datapack dimension. */
     public static final List<String> KEEP = List.of(
             "1.20.1-keep",
+            "1.20.2-keep",
             "1.20.4-keep",
             "1.20.6-keep",
             "1.21.1-keep",

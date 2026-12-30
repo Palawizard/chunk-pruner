@@ -17,6 +17,7 @@ class ReferenceWorldTest {
     @ParameterizedTest
     @CsvSource({
         "1.20.1, 3912, 3706, 158, 48",
+        "1.20.2, 3912, 3691, 176, 45",
         "1.20.4, 3912, 3678, 194, 40",
         "1.20.6, 3628, 3417, 171, 40",
         "1.21.1, 3702, 3343, 311, 48",
@@ -43,7 +44,9 @@ class ReferenceWorldTest {
 
     /** The glass the bot placed in the explored strip made the game save those chunks again. */
     @ParameterizedTest
-    @CsvSource({"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"})
+    @CsvSource({
+        "1.20.1", "1.20.2", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"
+    })
     void chunksWithPlacedGlassHaveHighInhabitedTime(String name) throws Exception {
         List<Chunk> withGlass = ReferenceWorld.read(FixtureWorlds.committed(name)).chunks("region", false).stream()
                 .filter(c -> ReferenceWorld.hasBlock(c, "minecraft:glass"))
@@ -57,6 +60,7 @@ class ReferenceWorldTest {
     @ParameterizedTest
     @CsvSource({
         "1.20.1, 3465",
+        "1.20.2, 3578",
         "1.20.4, 3700",
         "1.20.6, 3839",
         "1.21.1, 3955",
@@ -76,7 +80,9 @@ class ReferenceWorldTest {
 
     /** World spawn, the player's last position and its respawn point (set with /spawnpoint). */
     @ParameterizedTest
-    @CsvSource({"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"})
+    @CsvSource({
+        "1.20.1", "1.20.2", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"
+    })
     void eachWorldHasThreeOverworldPoints(String name) throws Exception {
         assertEquals(
                 3,
