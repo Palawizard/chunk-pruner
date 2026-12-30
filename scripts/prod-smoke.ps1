@@ -6,7 +6,7 @@ param(
     [ValidateSet('forge', 'fabric', 'neoforge')]
     [string]$Loader,
     # Another patch of the band, or another loader version, than the ones the band compiles against:
-    # proves a patch before the band declares it (ADR-012), or the oldest loader the JAR accepts.
+    # proves a patch just added to the matrix (ADR-012), or the oldest loader the JAR accepts.
     [string]$Minecraft,
     [string]$LoaderVersion,
     # With -Loader forge on 1.20.1: NeoForge's own build of Forge 47.1, which loads the Forge JAR.

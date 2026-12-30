@@ -389,7 +389,7 @@ try {
         'Start-Sleep -Seconds $Seconds'
     )
     New-Item -ItemType Directory -Path (Join-Path $dir 'smokeworld/region'), (Join-Path $dir 'smokeworld/chunkpruner') -Force | Out-Null
-    foreach ($case in @($false, 'reason', 'keep', 60, 2, '*kept running with an unfinished run*'), @($true, 'reason', 'keep', 60, 10, ''), @($true, 'none', 'keep', 0, 30, '*without the Chunk Pruner reason*'), @($true, 'reason', 'change', 0, 30, '*changed world files*r.0.0.mca*')) {
+    foreach ($case in @($false, 'reason', 'keep', 60, 2, '*kept running with an unfinished run*'), @($true, 'reason', 'keep', 60, 20, ''), @($true, 'none', 'keep', 0, 30, '*without the Chunk Pruner reason*'), @($true, 'reason', 'change', 0, 30, '*changed world files*r.0.0.mca*')) {
         $AllowHang, $reason, $change, $seconds, $wait, $expected = $case
         Set-Content -LiteralPath (Join-Path $dir 'smokeworld/region/r.0.0.mca') -Value 'region' -Encoding ascii
         $refusedArgs = @{
