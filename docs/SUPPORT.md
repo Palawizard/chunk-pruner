@@ -19,7 +19,7 @@ The starting point is the band layout of Pala's Item Clear. It will change where
 | Band | Compiles against | Java | Forge | Fabric | NeoForge |
 |---|---|---|---|---|---|
 | 1.20 to 1.20.1 | 1.20.1 | 17 | 47.x (1.20 on Forge 46.x needs its own band or a decision record) | yes | 47.1 fork |
-| 1.20.2 | 1.20.2 | 17 | 48.x | yes | 20.2.x |
+| 1.20.2 | 1.20.2 | 17 | 48.x | yes | 20.2.x, from 20.2.63-beta (before it, a player without NeoForge cannot join the server) |
 | 1.20.3 to 1.20.4 | 1.20.4 | 17 | 49.x (one major version for both patches) | yes | 20.4.x, from 20.4.45-beta (before it, NeoForge warns about a mod without a `pack.mcmeta`); beta builds only for 1.20.3 |
 | 1.20.5 to 1.20.6 | 1.20.6 | 21 | 50.x | yes | 20.6.x, from 20.6.10-beta (before it, NeoForge reports the data pack of every mod as missing from the second start) |
 | 1.21 to 1.21.4 | 1.21.1 | 21 | 52.x | yes | 21.1.x |
@@ -47,11 +47,13 @@ Each band pins its own Gradle wrapper and compiles through a Java toolchain (17,
 
 | Projects | Gradle | Gradle runs on |
 |---|---|---|
-| ForgeGradle 6 bands (Forge 1.20.1, 1.20.4 and 1.21.1) | 8.14 | Java 21 (Gradle 8.14 supports Java 24 at most) |
+| ForgeGradle 6 bands (Forge 1.20.1, 1.20.2, 1.20.4 and 1.21.1) | 8.14 | Java 21 (Gradle 8.14 supports Java 24 at most) |
 | Every other band | 9.x | Java 25 (required by Fabric Loom 1.18 and later, and by Fabric from Minecraft 26.1) |
 | `core/` | 9.x | Java 21 |
 
 The Fabric bands use Loom 1.19.
+
+The NeoForge 1.20.2 band does not compile against NeoForge: ModDevGradle cannot set up NeoForge 20.2, whose builds have no Gradle module metadata. The mod calls Minecraft and the loader, never NeoForge itself, so the band compiles against Minecraft (`neoform_version`) and the loader of its NeoForge version (`fml_version`). Change `fml_version` with `neo_version`: the POM of the NeoForge version names it.
 
 ## Mappings
 
