@@ -93,7 +93,7 @@ public final class JoinBot {
         for (int i = 0; i < args.length; i++) {
             if (!args[i].startsWith("--") || i + 1 >= args.length) {
                 System.err.println(
-                        "Usage: java -cp <classes> JoinBot --port <port> --protocol <763|767|774|775|776|777> --name <name>"
+                        "Usage: java -cp <classes> JoinBot --port <port> --protocol <763 to 777> --name <name>"
                                 + " [--host 127.0.0.1] [--stay-seconds 5] [--timeout-seconds 120] [--view-distance 8]"
                                 + " [--leave-file <path>]");
                 System.exit(EXIT_USAGE);
@@ -107,7 +107,7 @@ public final class JoinBot {
             }
         }
         if (profile == null || !options.containsKey("port") || !options.containsKey("name")) {
-            System.err.println("--port, --name and a known --protocol (763, 767, 774, 775, 776 or 777) are required.");
+            System.err.println("--port, --name and a known --protocol (763 to 777) are required.");
             System.exit(EXIT_USAGE);
         }
         String leaveFile = options.get("leave-file");
@@ -270,7 +270,7 @@ public final class JoinBot {
 
     private Integer handlePlay(int id, DataInputStream packet) throws IOException {
         if (id == profile.id("playDisconnect")) {
-            return disconnected(profile.configurationPhase() ? readComponent(packet) : readString(packet));
+            return disconnected(readComponent(packet));
         } else if (id == profile.id("playKeepAlive")) {
             sendInPlay(new Buf(profile.id("playKeepAliveOut")).i64(packet.readLong()));
         } else if (id == profile.id("playPing")) {
@@ -367,7 +367,7 @@ public final class JoinBot {
      * when it stands still.
      */
     private void sendPosition() {
-        // The last byte is 0, not on ground: a boolean on 1.20.1 and 1.21.1, a flag byte from 1.21.11.
+        // The last byte is 0, not on ground: a boolean up to 1.21.1, a flag byte from 1.21.3.
         sendInPlay(new Buf(profile.id("playMovePlayerPosRotOut"))
                 .f64(x)
                 .f64(y)
@@ -375,8 +375,8 @@ public final class JoinBot {
                 .f32(yRot)
                 .f32(xRot)
                 .u8(0));
-        // A client tick ends with this packet from 1.21.11, and the 26.3 server accepts one position per
-        // client tick. 1.20.1 and 1.21.1 have no such packet.
+        // A client tick ends with this packet from 1.21.3, and the 26.3 server accepts one position per
+        // client tick. Versions up to 1.21.1 have no such packet.
         if (profile.id("playClientTickEndOut") >= 0) {
             sendInPlay(new Buf(profile.id("playClientTickEndOut")));
         }
@@ -468,8 +468,10 @@ public final class JoinBot {
         return data;
     }
 
-    /** Text components are JSON strings before 1.20.3 and network NBT from 1.20.3. */
-    private static String readComponent(DataInputStream packet) throws IOException {
+    private String readComponent(DataInputStream packet) throws IOException {
+        if (!profile.componentsAreNbt()) {
+            return readString(packet);
+        }
         int type = packet.readUnsignedByte();
         return type == 8 ? packet.readUTF() : String.valueOf(readNbt(packet, type, 0));
     }

@@ -41,7 +41,11 @@ class WorldDataTest {
     @ParameterizedTest
     @CsvSource({
         "1.20.1, 3465, LEGACY",
+        "1.20.4, 3700, LEGACY",
+        "1.20.6, 3839, LEGACY",
         "1.21.1, 3955, LEGACY",
+        "1.21.8, 4440, LEGACY",
+        "1.21.10, 4556, LEGACY",
         "1.21.11, 4671, LEGACY",
         "26.1.2, 4790, DIMENSION_FOLDERS",
         "26.2, 4903, DIMENSION_FOLDERS",
@@ -71,19 +75,11 @@ class WorldDataTest {
 
     /** Singleplayer up to 1.21.11 writes the host player's data in level.dat, as Data.Player. */
     @ParameterizedTest
-    @ValueSource(strings = {"1.20.1", "1.21.1", "1.21.11"})
+    @ValueSource(strings = {"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11"})
     void theHostPlayerInLevelDatIsRead(String name) throws Exception {
         Path world = FixtureWorlds.committed(name);
-        Path playerFile;
-        try (Stream<Path> files = Files.list(world.resolve("playerdata"))) {
-            playerFile =
-                    files.filter(f -> f.toString().endsWith(".dat")).findFirst().orElseThrow();
-        }
-        Map<String, Object> root = new LinkedHashMap<>(readGzip(world.resolve("level.dat")));
-        Map<String, Object> level = new LinkedHashMap<>(ReferenceNbt.compound(root, "Data"));
-        level.put("Player", readGzip(playerFile));
-        root.put("Data", level);
-        ReferenceNbtWriter.writeGzip(temp.resolve("level.dat"), root);
+        Path playerFile = playerFile(world.resolve("playerdata"));
+        writeLevelDatWithHost(world, readGzip(playerFile));
 
         WorldData host = WorldData.read(temp);
         List<ProtectedPoint> expected = WorldData.read(world).protectedPoints();
@@ -99,6 +95,90 @@ class WorldDataTest {
                 "last position of the host player in level.dat",
                 host.protectedPoints().get(1).source());
         assertEquals(Set.of(UUID.fromString(playerFile.getFileName().toString().replace(".dat", ""))), host.players());
+    }
+
+    /**
+     * Every point of the committed worlds is in the overworld, and an absent dimension means the
+     * overworld too: a dimension the reader missed would pass unseen. Here each point of the real
+     * files is moved to the Nether, where the version writes its dimension.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "1.20.4, , SpawnDimension",
+        "1.21.1, , SpawnDimension",
+        "1.21.8, , respawn",
+        "1.21.10, spawn, respawn",
+        "26.3, spawn, respawn"
+    })
+    void pointsInAnotherDimensionKeepIt(String name, String spawnKey, String respawnKey) throws Exception {
+        Path world = FixtureWorlds.copy(FixtureWorlds.committed(name), temp.resolve("world"));
+        List<ProtectedPoint> before = WorldData.read(world).protectedPoints();
+
+        Map<String, Object> root = new LinkedHashMap<>(readGzip(world.resolve("level.dat")));
+        if (spawnKey != null) {
+            Map<String, Object> level = new LinkedHashMap<>(ReferenceNbt.compound(root, "Data"));
+            Map<String, Object> spawn = new LinkedHashMap<>(ReferenceNbt.compound(level, spawnKey));
+            spawn.put("dimension", "minecraft:the_nether");
+            level.put(spawnKey, spawn);
+            root.put("Data", level);
+            ReferenceNbtWriter.writeGzip(world.resolve("level.dat"), root);
+        }
+        Path playerFile = playerFile(WorldData.read(world).layout().playerDataFolder(world));
+        ReferenceNbtWriter.writeGzip(playerFile, movedToTheNether(readGzip(playerFile), respawnKey));
+
+        DimensionId spawnDimension = spawnKey == null ? DimensionId.OVERWORLD : DimensionId.NETHER;
+        List<ProtectedPoint> after = WorldData.read(world).protectedPoints();
+        assertEquals(
+                List.of(spawnDimension, DimensionId.NETHER, DimensionId.NETHER),
+                after.stream().map(ProtectedPoint::dimension).toList());
+        assertEquals(
+                before.stream().map(p -> p.chunkX() + " " + p.chunkZ()).toList(),
+                after.stream().map(p -> p.chunkX() + " " + p.chunkZ()).toList());
+    }
+
+    /** The host player of level.dat has its own keys in the reader: its dimensions must be read too. */
+    @ParameterizedTest
+    @CsvSource({"1.20.1, SpawnDimension", "1.21.1, SpawnDimension", "1.21.8, respawn", "1.21.10, respawn"})
+    void theHostPlayerKeepsItsDimensions(String name, String respawnKey) throws Exception {
+        Path world = FixtureWorlds.committed(name);
+        Map<String, Object> player = readGzip(playerFile(world.resolve("playerdata")));
+        writeLevelDatWithHost(world, movedToTheNether(player, respawnKey));
+
+        assertEquals(
+                List.of(DimensionId.OVERWORLD, DimensionId.NETHER, DimensionId.NETHER),
+                WorldData.read(temp).protectedPoints().stream()
+                        .map(ProtectedPoint::dimension)
+                        .toList());
+    }
+
+    private static Path playerFile(Path folder) throws Exception {
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.filter(f -> f.toString().endsWith(".dat")).findFirst().orElseThrow();
+        }
+    }
+
+    /** Writes the level.dat of {@code world} in {@link #temp}, with {@code host} as its host player. */
+    private void writeLevelDatWithHost(Path world, Map<String, Object> host) throws Exception {
+        Map<String, Object> root = new LinkedHashMap<>(readGzip(world.resolve("level.dat")));
+        Map<String, Object> level = new LinkedHashMap<>(ReferenceNbt.compound(root, "Data"));
+        level.put("Player", host);
+        root.put("Data", level);
+        ReferenceNbtWriter.writeGzip(temp.resolve("level.dat"), root);
+    }
+
+    /** The player data with its last position and its respawn point in the Nether, at the same place. */
+    private static Map<String, Object> movedToTheNether(Map<String, Object> data, String respawnKey) {
+        String nether = "minecraft:the_nether";
+        Map<String, Object> player = new LinkedHashMap<>(data);
+        player.put("Dimension", nether);
+        if (respawnKey.equals("respawn")) {
+            Map<String, Object> respawn = new LinkedHashMap<>(ReferenceNbt.compound(player, respawnKey));
+            respawn.put("dimension", nether);
+            player.put(respawnKey, respawn);
+        } else {
+            player.put(respawnKey, nether);
+        }
+        return player;
     }
 
     private static Map<String, Object> readGzip(Path file) throws Exception {

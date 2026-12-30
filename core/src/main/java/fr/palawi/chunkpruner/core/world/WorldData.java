@@ -22,12 +22,14 @@ import java.util.zip.GZIPInputStream;
  * <p>Keys checked in the decompiled sources and in files written by the game:
  *
  * <ul>
- *   <li>1.20.1 and 1.21.1: world spawn {@code Data.SpawnX/SpawnZ} (overworld), host player in
+ *   <li>1.20.1 to 1.21.1: world spawn {@code Data.SpawnX/SpawnZ} (overworld), host player in
  *       {@code Data.Player}; player last position {@code Pos} (doubles) and {@code Dimension},
  *       respawn {@code SpawnX/SpawnZ} and {@code SpawnDimension} (overworld when absent).
- *   <li>1.21.11 to 26.3: world spawn {@code Data.spawn} with {@code dimension} and {@code pos}
- *       (int array); player respawn {@code respawn} with {@code dimension} and {@code pos}. The
- *       host player is still in {@code Data.Player} on 1.21.11, and no longer from 26.1.2.
+ *   <li>1.21.8: the world spawn of 1.21.1; player respawn {@code respawn} with {@code pos} (int
+ *       array) and {@code dimension}, absent for the overworld.
+ *   <li>1.21.10 to 26.3: world spawn {@code Data.spawn} with {@code dimension} and {@code pos};
+ *       player respawn {@code respawn} with the same two keys. The host player is still in
+ *       {@code Data.Player} up to 1.21.11, and no longer from 26.1.2.
  * </ul>
  */
 public final class WorldData {

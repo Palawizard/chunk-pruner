@@ -100,7 +100,7 @@ Status: Accepted.
 
 Each project in `versions/version-matrix.json` (every band and loader, and the core) has a `gradleJava` field: the Java version Gradle itself runs on. It is separate from `java`, the release the band compiles for. The build scripts and the CI set `JAVA_HOME` to that version before calling the project's wrapper, and the scripts refuse a Gradle 8.x project with a `gradleJava` above 24.
 
-Current values: 21 for the ForgeGradle 6 bands (Forge 1.20.1 and 1.21.1, on Gradle 8.14), 21 for the core, and 25 for every other band (Gradle 9.x).
+Current values: 21 for the ForgeGradle 6 bands (Forge 1.20.1, 1.20.4 and 1.21.1, on Gradle 8.14), 21 for the core, and 25 for every other band (Gradle 9.x).
 
 Why: running every project on one Java version does not work. Gradle 8.14 runs on Java 24 at most, and ForgeGradle 6 needs Gradle 8.x. Fabric Loom 1.18 and later declare that Gradle must run on Java 25, and from Minecraft 26.1 Fabric requires Java 25 for the Gradle JVM. A single Java 21 runtime would have kept the Fabric bands on Loom 1.17 and blocked any Minecraft version that needs a newer Loom.
 
@@ -184,7 +184,7 @@ Option considered: keeping the exception (ADR-CP-007), a smaller cost but a gues
 
 Status: Accepted.
 
-Every band hooks E1 and `/chunkpruner` with two mixins in the code shared by the bands: one at the head of `MinecraftServer.loadLevel()`, one at the end of the `Commands` constructor (ARCHITECTURE, Hook points). The loaders' own events are not used. Forge 1.20.1 needs MixinGradle 0.7.38 and the mixin annotation processor 0.8.5 at build time for its refmap; the other bands need no new build dependency, and no band gains a runtime dependency (ADR-003).
+Every band hooks E1 and `/chunkpruner` with two mixins in the code shared by the bands: one at the head of `MinecraftServer.loadLevel()`, one at the end of the `Commands` constructor (ARCHITECTURE, Hook points). The loaders' own events are not used. Forge 1.20.1 and 1.20.4 need MixinGradle 0.7.38 and the mixin annotation processor 0.8.5 at build time for their refmap; the other bands need no new build dependency, and no band gains a runtime dependency (ADR-003).
 
 Why: Fabric has no server startup or command event without Fabric API, which ADR-003 rules out, so Fabric needs mixins anyway. `loadLevel` is the same method on 1.20.1, 1.21.1 and 26.3 on every loader, and it runs before any level exists. One mixin per concern keeps the code the same everywhere, and the production-JAR smoke test runs it on the eight Tier A bands. The Forge and NeoForge command events fire from the same `Commands` constructor, so the mixin registers the command at the same point.
 

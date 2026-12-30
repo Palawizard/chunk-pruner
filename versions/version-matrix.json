@@ -16,6 +16,32 @@
       }
     },
     {
+      "id": "1.20.3-1.20.4",
+      "tier": "B",
+      "compileTarget": "1.20.4",
+      "bandRange": "[1.20.3,1.20.4]",
+      "declaredRange": "[1.20.4]",
+      "java": 17,
+      "loaders": {
+        "neoforge": { "path": "versions/1.20.4-neoforge", "artifact": "chunk-pruner-1.20.4-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/1.20.4-fabric", "artifact": "chunk-pruner-1.20.4-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/1.20.4-forge", "artifact": "chunk-pruner-1.20.4-forge", "gradleJava": 21 }
+      }
+    },
+    {
+      "id": "1.20.5-1.20.6",
+      "tier": "B",
+      "compileTarget": "1.20.6",
+      "bandRange": "[1.20.5,1.20.6]",
+      "declaredRange": "[1.20.6]",
+      "java": 21,
+      "loaders": {
+        "neoforge": { "path": "versions/1.20.6-neoforge", "artifact": "chunk-pruner-1.20.6-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/1.20.6-fabric", "artifact": "chunk-pruner-1.20.6-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/1.20.6-forge", "artifact": "chunk-pruner-1.20.6-forge", "gradleJava": 25 }
+      }
+    },
+    {
       "id": "1.21-1.21.4",
       "tier": "A",
       "compileTarget": "1.21.1",
@@ -26,6 +52,32 @@
         "neoforge": { "path": "versions/1.21.1-neoforge", "artifact": "chunk-pruner-1.21.1-neoforge", "gradleJava": 25 },
         "fabric": { "path": "versions/1.21.1-fabric", "artifact": "chunk-pruner-1.21.1-fabric", "gradleJava": 25 },
         "forge": { "path": "versions/1.21.1-forge", "artifact": "chunk-pruner-1.21.1-forge", "gradleJava": 21 }
+      }
+    },
+    {
+      "id": "1.21.5-1.21.8",
+      "tier": "B",
+      "compileTarget": "1.21.8",
+      "bandRange": "[1.21.5,1.21.8]",
+      "declaredRange": "[1.21.8]",
+      "java": 21,
+      "loaders": {
+        "neoforge": { "path": "versions/1.21.8-neoforge", "artifact": "chunk-pruner-1.21.8-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/1.21.8-fabric", "artifact": "chunk-pruner-1.21.8-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/1.21.8-forge", "artifact": "chunk-pruner-1.21.8-forge", "gradleJava": 25 }
+      }
+    },
+    {
+      "id": "1.21.9-1.21.10",
+      "tier": "B",
+      "compileTarget": "1.21.10",
+      "bandRange": "[1.21.9,1.21.10]",
+      "declaredRange": "[1.21.10]",
+      "java": 21,
+      "loaders": {
+        "neoforge": { "path": "versions/1.21.10-neoforge", "artifact": "chunk-pruner-1.21.10-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/1.21.10-fabric", "artifact": "chunk-pruner-1.21.10-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/1.21.10-forge", "artifact": "chunk-pruner-1.21.10-forge", "gradleJava": 25 }
       }
     },
     {

@@ -13,10 +13,20 @@ import java.util.stream.Stream;
  * when {@code chunkpruner.generatedWorlds} names their folder.
  */
 public final class FixtureWorlds {
-    public static final List<String> COMMITTED = List.of("1.20.1", "1.21.1", "1.21.11", "26.1.2", "26.2", "26.3");
+    public static final List<String> COMMITTED =
+            List.of("1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3");
     /** The worlds of the keep plan: a village, entities, a forced chunk and a datapack dimension. */
-    public static final List<String> KEEP =
-            List.of("1.20.1-keep", "1.21.1-keep", "1.21.11-keep", "26.1.2-keep", "26.2-keep", "26.3-keep");
+    public static final List<String> KEEP = List.of(
+            "1.20.1-keep",
+            "1.20.4-keep",
+            "1.20.6-keep",
+            "1.21.1-keep",
+            "1.21.8-keep",
+            "1.21.10-keep",
+            "1.21.11-keep",
+            "26.1.2-keep",
+            "26.2-keep",
+            "26.3-keep");
 
     public static final String LZ4 = "1.21.1-lz4";
 
@@ -57,7 +67,7 @@ public final class FixtureWorlds {
         return result;
     }
 
-    /** Copies a fixture world to {@code target}, which must not exist yet. */
+    /** Copies a fixture world to {@code target}, which must be empty or not exist yet. */
     public static Path copy(Path world, Path target) throws IOException {
         try (Stream<Path> files = Files.walk(world)) {
             for (Path source : files.sorted().toList()) {

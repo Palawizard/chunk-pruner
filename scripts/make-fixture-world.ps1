@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3')]
+    [ValidateSet('1.20.1', '1.20.4', '1.20.6', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1.2', '26.2', '26.3')]
     [string]$Minecraft,
     # Folder name under core/src/test/fixtures/worlds. Defaults to the Minecraft version.
     [string]$Name,
@@ -37,7 +37,7 @@ param(
 . (Join-Path $PSScriptRoot 'vanilla-server.ps1')
 
 if (-not $Name) { $Name = $Minecraft }
-if ($Compression -and $Minecraft -eq '1.20.1') { throw 'region-file-compression does not exist on 1.20.1.' }
+if ($Compression -and [version]$Minecraft -lt [version]'1.20.5') { throw "region-file-compression does not exist on $Minecraft." }
 $settings = Get-FixtureVersion $Minecraft
 $javaExe = Get-JavaExe -Version $settings.Java
 $fixtureRoot = Join-Path $ProjectRoot 'build/fixtures'
@@ -73,7 +73,11 @@ Write-VanillaServerConfig -ServerDir $serverDir -Properties $properties
 # Entity data as each version writes it in commands (checked in the decompiled sources).
 $keepSyntax = @{
     '1.20.1' = @{ PackMeta = '{"pack":{"pack_format":15,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",Count:1b}'; Boat = 'boat'; Leash = { param($x, $y, $z) "Leash:{X:$x,Y:$y,Z:$z}" }; LeashTo = 'Leash'; Elytra = 'Item:{id:"minecraft:elytra",Count:1b}' }
+    '1.20.4' = @{ PackMeta = '{"pack":{"pack_format":26,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",Count:1b}'; Boat = 'boat'; Leash = { param($x, $y, $z) "Leash:{X:$x,Y:$y,Z:$z}" }; LeashTo = 'Leash'; Elytra = 'Item:{id:"minecraft:elytra",Count:1b}' }
+    '1.20.6' = @{ PackMeta = '{"pack":{"pack_format":41,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
     '1.21.1' = @{ PackMeta = '{"pack":{"pack_format":48,"description":"Fixture dimension"}}'; Name = 'CustomName:''"Bacon"'''; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
+    '1.21.8' = @{ PackMeta = '{"pack":{"pack_format":81,"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
+    '1.21.10' = @{ PackMeta = '{"pack":{"min_format":88,"max_format":88,"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
     '1.21.11' = @{ PackMeta = '{"pack":{"min_format":[94,1],"max_format":[94,1],"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
     '26.1.2' = @{ PackMeta = '{"pack":{"min_format":101,"max_format":101,"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
     '26.2' = @{ PackMeta = '{"pack":{"min_format":107,"max_format":107,"description":"Fixture dimension"}}'; Name = 'CustomName:"Bacon"'; Item = 'Item:{id:"minecraft:diamond",count:1}'; Boat = 'oak_boat'; Leash = { param($x, $y, $z) "leash:[I;$x,$y,$z]" }; LeashTo = 'leash'; Elytra = 'Item:{id:"minecraft:elytra",count:1}' }
