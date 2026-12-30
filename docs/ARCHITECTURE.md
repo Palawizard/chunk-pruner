@@ -127,7 +127,7 @@ When `journal.json` exists, `Engine.run` finishes that run instead of starting o
 
 ## Hook points
 
-Checked on 2026-11-26 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (Mojang names, Loom `genSources`) and on the eight Tier A bands with the production-JAR smoke test, then in the same two ways for 26.2 on 2026-12-17, for 26.1.2 on 2026-12-18, for 1.21.11 on 2026-12-24 and for 1.20.4, 1.20.6, 1.21.8 and 1.21.10 on 2026-12-27 and for 1.20.2 on 2026-12-30:
+Checked on 2026-11-26 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (Mojang names, Loom `genSources`) and on the eight Tier A bands with the production-JAR smoke test, then in the same two ways for 26.2 on 2026-12-17, for 26.1.2 on 2026-12-18, for 1.21.11 on 2026-12-24, for 1.20.4, 1.20.6, 1.21.8 and 1.21.10 on 2026-12-27, and for 1.20.2 on 2026-12-30:
 
 | Concern | Location | Notes |
 |---|---|---|
