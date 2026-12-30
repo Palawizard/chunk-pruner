@@ -9,18 +9,25 @@ import fr.palawi.chunkpruner.core.config.Config;
 import fr.palawi.chunkpruner.core.fixture.Expected;
 import fr.palawi.chunkpruner.core.fixture.ExpectedEntities;
 import fr.palawi.chunkpruner.core.fixture.FixtureWorlds;
+import fr.palawi.chunkpruner.core.fixture.ReferenceNbt;
+import fr.palawi.chunkpruner.core.fixture.ReferenceNbtWriter;
 import fr.palawi.chunkpruner.core.fixture.ReferenceWorld;
 import fr.palawi.chunkpruner.core.fixture.ReferenceWorld.Chunk;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * S3, S4, S8, K3 and K5 on the keep worlds. The chunks and what they hold come from how the
@@ -175,10 +182,7 @@ class KeepRulesFixtureTest {
 
         Path world = FixtureWorlds.copy(FixtureWorlds.committed(name), temp.resolve("end"));
         Engine.run(settings(world, Config.defaults(), RunMode.PRUNE));
-        Set<Long> left = new HashSet<>();
-        for (Chunk c : ReferenceWorld.chunksIn(ReferenceWorld.read(world).end(), "region", false)) {
-            left.add(c.key());
-        }
+        Set<Long> left = endChunks(world);
         assertEquals(keptByK5, left, "the End chunks left after the prune");
         assertTrue(left.containsAll(withSpikeCrystal), "the end spike chunks are kept");
 
@@ -186,6 +190,61 @@ class KeepRulesFixtureTest {
         Engine.run(settings(off, Config.fromJson("{\"protectPlayerEntities\": false}"), RunMode.PRUNE));
         assertTrue(ReferenceWorld.chunksIn(ReferenceWorld.read(off).end(), "region", false)
                 .isEmpty());
+    }
+
+    /**
+     * K2 outside the overworld: the player of the world is moved to an End chunk that the prune of
+     * {@link #inTheEndTheCrystalAndFrameChunksStay} removes. The chunks up to 4 away from it stay
+     * with those K5 keeps, and every other End chunk goes.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"1.21.1-keep", "26.3-keep"})
+    void aPlayerInTheEndKeepsTheChunksAround(String name) throws Exception {
+        Path plain = FixtureWorlds.copy(FixtureWorlds.committed(name), temp.resolve("plain"));
+        Set<Long> all = endChunks(plain);
+        Engine.run(settings(plain, Config.defaults(), RunMode.PRUNE));
+        Set<Long> expected = endChunks(plain);
+        long target = all.stream()
+                .filter(key -> !expected.contains(key))
+                .max(Long::compare)
+                .orElseThrow();
+        int x = (int) (target >> 32);
+        int z = (int) target;
+
+        Path world = FixtureWorlds.copy(FixtureWorlds.committed(name), temp.resolve("player"));
+        Path players = world.resolve(name.startsWith("26.") ? "players/data" : "playerdata");
+        Path playerFile;
+        try (Stream<Path> files = Files.list(players)) {
+            playerFile =
+                    files.filter(f -> f.toString().endsWith(".dat")).findFirst().orElseThrow();
+        }
+        Map<String, Object> player;
+        try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(playerFile))) {
+            player = new LinkedHashMap<>(ReferenceNbt.readRoot(in.readAllBytes()));
+        }
+        player.put("Pos", List.of(x * 16 + 8.0, 64.0, z * 16 + 8.0));
+        player.put("Dimension", "minecraft:the_end");
+        ReferenceNbtWriter.writeGzip(playerFile, player);
+
+        Set<Long> around = new HashSet<>();
+        for (long key : all) {
+            if (Math.abs((int) (key >> 32) - x) <= 4 && Math.abs((int) key - z) <= 4) {
+                around.add(key);
+            }
+        }
+        assertTrue(around.size() > 1 && !expected.containsAll(around), "chunks only the player keeps");
+        expected.addAll(around);
+        assertTrue(expected.size() < all.size(), "chunks nothing keeps");
+        Engine.run(settings(world, Config.defaults(), RunMode.PRUNE));
+        assertEquals(expected, endChunks(world), "the End chunks left after the prune");
+    }
+
+    private static Set<Long> endChunks(Path world) throws Exception {
+        Set<Long> keys = new HashSet<>();
+        for (Chunk c : ReferenceWorld.chunksIn(ReferenceWorld.read(world).end(), "region", false)) {
+            keys.add(c.key());
+        }
+        return keys;
     }
 
     /**
