@@ -313,6 +313,10 @@ try {
     }
     Test-Boot @{ Killed = $true; ExitCode = 137 } @('*did not exit in time after the stop command*') 'fails a server killed after the stop command'
     Test-Boot @{ Killed = $true; ExitCode = $null } @('*did not exit in time*', '*still running after being killed*') 'reports a server that survived the kill'
+    Test-Boot @{ Killed = $true; ExitCode = 137; HangAllowed = $true } @() 'passes a killed server whose loader is known to hang'
+    Test-Boot @{ Killed = $true; ExitCode = 137; HangAllowed = $true; Log = $bootLog.Replace('All dimensions are saved', '') } @('*did not finish saving the world*') 'fails such a server when it did not save its world'
+    Test-Boot @{ Killed = $true; ExitCode = $null; HangAllowed = $true } @('*still running after being killed*') 'reports such a server when it survived the kill'
+    Test-Boot @{ ExitCode = 1; HangAllowed = $true } @('*exited with code 1 after the stop command*') 'fails such a server on a non-zero exit code'
     Test-Boot @{ ExitCode = 1 } @('*exited with code 1 after the stop command*') 'fails a non-zero exit code'
     Test-Boot @{ Log = $bootLog.Replace('All dimensions are saved', '') } @('*did not finish saving the world*') 'fails a server that did not save its world'
     Test-Boot @{ ScenarioError = 'scenario error'; RconError = 'refused'; Killed = $true; ExitCode = 137 } @('scenario error', '*could not be stopped over RCON: refused') 'keeps the scenario error when the server cannot be stopped'

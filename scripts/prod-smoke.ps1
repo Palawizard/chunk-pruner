@@ -9,6 +9,11 @@ param(
     # proves a patch before the band declares it (ADR-010), or the oldest loader the JAR accepts.
     [string]$Minecraft,
     [string]$LoaderVersion,
+    # With -Loader forge on 1.20.1: NeoForge's own build of Forge 47.1, which loads the Forge JAR.
+    [switch]$NeoForgeFork,
+    # For a loader build that can hang after the stop command without the mod too (docs/TESTING.md):
+    # the server is killed then, which is no failure as long as it saved its world.
+    [switch]$AllowHang,
     [switch]$SkipBuild,
     [switch]$Fresh,
     [int]$ServerPort = 25566,
@@ -41,6 +46,10 @@ $cacheRoot = Join-Path $ProjectRoot 'build/prod-smoke'
 $loaderProperty = switch ($Loader) { 'fabric' { 'fabric_loader_version' } 'forge' { 'forge_version' } 'neoforge' { 'neo_version' } }
 $serverName = "$BandId-$Loader"
 if ($Minecraft -or $LoaderVersion) { $serverName += "-$Minecraft-$LoaderVersion" }
+if ($NeoForgeFork) {
+    if ($Loader -ne 'forge' -or $BandId -ne '1.20-1.20.1' -or -not $LoaderVersion) { throw '-NeoForgeFork needs -BandId 1.20-1.20.1 -Loader forge -LoaderVersion 47.1.x.' }
+    $serverName += '-neoforge'
+}
 if (-not $Minecraft) { $Minecraft = $band.compileTarget }
 if (-not $LoaderVersion) { $LoaderVersion = $bandProps[$loaderProperty] }
 $serverDir = Join-Path $cacheRoot $serverName
@@ -202,7 +211,7 @@ function Invoke-Server {
     $nl = [Environment]::NewLine
     $outputTail = @($stdout, $stderr | ForEach-Object { Get-Content -LiteralPath $_ -Tail 30 -ErrorAction SilentlyContinue }) -join $nl
     $problems = @(Get-SmokeProblems -Log $log -LoadedLine $expectedLine -Started $started -ScenarioError $scenarioError `
-            -RconError $rconError -Killed $killed -ExitCode $exitCode -OutputTail $outputTail)
+            -RconError $rconError -Killed $killed -ExitCode $exitCode -OutputTail $outputTail -HangAllowed ([bool]$AllowHang))
     if ($problems.Count -gt 0) { throw "$BandId/$Loader, $Boot`:$nl- $($problems -join "$nl- ")" }
     Write-Host "  log: $expectedLine"
     return $log
@@ -220,7 +229,7 @@ $modJar = Get-ModJar
 
 $installKey = switch ($Loader) {
     'fabric' { "fabric $Minecraft $LoaderVersion" }
-    'forge' { "forge $Minecraft-$LoaderVersion" }
+    'forge' { "$(if ($NeoForgeFork) { 'neoforge fork' } else { 'forge' }) $Minecraft-$LoaderVersion" }
     'neoforge' { "neoforge $LoaderVersion" }
 }
 $installed = if (Test-Path -LiteralPath $installedMarker) { (Get-Content -LiteralPath $installedMarker -Raw).Trim() } else { '' }
@@ -236,7 +245,8 @@ if (-not $installed) {
         'fabric' { Install-FabricServer }
         'forge' {
             $version = "$Minecraft-$LoaderVersion"
-            Install-InstallerServer -JavaExe $javaExe -Url "https://maven.minecraftforge.net/net/minecraftforge/forge/$version/forge-$version-installer.jar"
+            $maven = if ($NeoForgeFork) { 'https://maven.neoforged.net/releases/net/neoforged' } else { 'https://maven.minecraftforge.net/net/minecraftforge' }
+            Install-InstallerServer -JavaExe $javaExe -Url "$maven/forge/$version/forge-$version-installer.jar"
         }
         'neoforge' {
             Install-InstallerServer -JavaExe $javaExe -Url "https://maven.neoforged.net/releases/net/neoforged/neoforge/$LoaderVersion/neoforge-$LoaderVersion-installer.jar"
@@ -253,4 +263,4 @@ if ($Loader -eq 'fabric') {
     $launchArgs = Get-InstallerLaunchArgs
 }
 Invoke-SmokeScenarios -JavaExe $javaExe -LaunchArgs $launchArgs
-Write-Host "$BandId/$Loader OK on Minecraft $Minecraft, $Loader $LoaderVersion`: the release JAR loaded on a real dedicated server, every scenario passed, and the server stopped cleanly each time." -ForegroundColor Green
+Write-Host "$BandId/$Loader OK on Minecraft $Minecraft, $Loader $LoaderVersion`: the release JAR loaded on a real dedicated server, every scenario passed, and the server $(if ($AllowHang) { 'saved its world' } else { 'stopped cleanly' }) each time." -ForegroundColor Green

@@ -13,7 +13,9 @@ function Get-SmokeProblems {
         [bool]$Killed,
         [Nullable[int]]$ExitCode,
         # The end of the server's output, shown when it never started.
-        [string]$OutputTail
+        [string]$OutputTail,
+        # The loader build is known to hang once the world is saved.
+        [bool]$HangAllowed
     )
     $stillRunning = 'its process is still running after being killed: stop it before the next run.'
     if (-not $Started) {
@@ -26,7 +28,7 @@ function Get-SmokeProblems {
     if ($ScenarioError) { $ScenarioError }
     if (-not $Log.Contains($LoadedLine)) { "its log has no '$LoadedLine' line." }
     if ($RconError) { "it could not be stopped over RCON: $RconError" }
-    elseif ($Killed) { 'it did not exit in time after the stop command and was killed.' }
+    elseif ($Killed) { if (-not $HangAllowed) { 'it did not exit in time after the stop command and was killed.' } }
     elseif ($ExitCode -ne 0) { "it exited with code $ExitCode after the stop command." }
     if ($null -eq $ExitCode) { $stillRunning }
     $saveProblem = Get-SaveProblem $Log

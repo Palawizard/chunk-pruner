@@ -102,7 +102,12 @@ function Invoke-SmokeRefusedBoot {
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
     $process = Start-Process @startArgs
     try {
-        if (-not $process.WaitForExit($TimeoutMinutes * 60000)) { throw "$BandId/$Loader kept running with an unfinished run." }
+        # A loader known to hang is killed sooner; the log and the files are checked all the same.
+        $minutes = if ($AllowHang) { 2 } else { $TimeoutMinutes }
+        if (-not $process.WaitForExit($minutes * 60000)) {
+            if (-not $AllowHang) { throw "$BandId/$Loader kept running with an unfinished run." }
+            Write-Host '  server still running, killing it'
+        }
     } finally {
         Stop-ProcessTree $process
     }
