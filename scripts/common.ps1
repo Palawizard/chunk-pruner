@@ -14,6 +14,18 @@ function Get-LoaderNames {
     @('forge', 'fabric', 'neoforge') | Where-Object { $Band.loaders.$_ }
 }
 
+function Get-DeclaredRange {
+    # The Minecraft range that a JAR declares for these patches, in the syntax of its loader: one
+    # exact version each for Forge and NeoForge, from the first to the last for Fabric, whose range
+    # would also accept a patch missing in between.
+    param([string]$Loader, [string[]]$Patches)
+    if ($Loader -ne 'fabric') { return (@($Patches | ForEach-Object { "[$_]" }) -join ',') }
+    if ($Patches.Count -eq 1) { return $Patches[0] }
+    $numbers = @($Patches | ForEach-Object { [version]$_ } | ForEach-Object { [Math]::Max($_.Build, 0) })
+    if ($numbers[-1] - $numbers[0] -ne $Patches.Count - 1) { throw "Fabric cannot declare $($Patches -join ', '): a patch is missing in between." }
+    return ">=$($Patches[0]) <=$($Patches[-1])"
+}
+
 function Assert-BandSelection {
     # A filter that selects nothing would check nothing and still report success.
     param([string[]]$OnlyBands, [string[]]$OnlyLoaders)

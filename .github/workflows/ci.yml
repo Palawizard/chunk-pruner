@@ -262,17 +262,16 @@ jobs:
             | {band: $b.id, loader: .key, path: .value.path, artifact: .value.artifact, gradleJava: .value.gradleJava}]}' versions/version-matrix.json)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
-      # One CurseForge file per band and loader. CurseForge gets the band's declaredRange, the patches
-      # that passed the production-JAR smoke test; it is read on every run so a range the jq below
-      # cannot list fails before any tag.
+      # One CurseForge file per band and loader, listed for the patches its JAR declares, one per line
+      # as mc-publish reads them. It runs on every push so that a loader without patches fails before
+      # any tag.
       - name: List the CurseForge files
         id: publish
         run: |
-          publish=$(jq -c '{include: [.bands[] as $b
-            | (if ($b.declaredRange | test("^\\[[^][(),]+\\]$")) then ($b.declaredRange | ltrimstr("[") | rtrimstr("]"))
-               else error("declaredRange \($b.declaredRange) of band \($b.id) is not a single patch: extend this jq to list its patches") end) as $game
-            | $b.loaders | to_entries[]
-            | {target: $b.compileTarget, game: $game, loader: .key, artifact: .value.artifact,
+          publish=$(jq -c '{include: [.bands[] as $b | $b.loaders | to_entries[]
+            | {target: $b.compileTarget, loader: .key, artifact: .value.artifact,
+               game: (if (.value.minecraft | length) > 0 then (.value.minecraft | join("\n"))
+                      else error("\($b.id) \(.key) lists no Minecraft patch") end),
                loaderName: {forge: "Forge", neoforge: "NeoForge", fabric: "Fabric"}[.key]}]}' versions/version-matrix.json)
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
