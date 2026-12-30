@@ -2,7 +2,7 @@
 
 ### Deletes unused chunks to reduce Minecraft world size, with dry runs and backups
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20%7C%201.20.2%20%7C%201.20.4%20%7C%201.20.6%20%7C%201.21.1%20%7C%201.21.8%20%7C%201.21.10%20%7C%201.21.11%20%7C%2026.1.2%20%7C%2026.2%20%7C%2026.3-62B47A?logo=minecraft&logoColor=white)](docs/SUPPORT.md)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.20%20to%2026.3-62B47A?logo=minecraft&logoColor=white)](docs/SUPPORT.md)
 [![Loaders](https://img.shields.io/badge/Loaders-Forge%20%7C%20Fabric%20%7C%20NeoForge-2d6a4f)](docs/SUPPORT.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -41,24 +41,26 @@ The full rules are in [docs/SPEC.md](docs/SPEC.md).
 
 1. Download the file for your Minecraft version and loader from the [releases page](https://github.com/Palawizard/chunk-pruner/releases):
 
-   | Minecraft | Forge | Fabric | NeoForge |
-   | --- | --- | --- | --- |
-   | 1.20.1 | yes | yes | no |
-   | 1.20.2 | yes | yes | yes |
-   | 1.20.4 | yes | yes | yes |
-   | 1.20.6 | yes | yes | yes |
-   | 1.21.1 | yes | yes | yes |
-   | 1.21.8 | yes | yes | yes |
-   | 1.21.10 | yes | yes | yes |
-   | 1.21.11 | yes | yes | yes |
-   | 26.1.2 | yes | yes | yes |
-   | 26.2 | yes | yes | yes |
-   | 26.3 | yes | yes | yes |
+   | Minecraft | Files named | Forge | Fabric | NeoForge |
+   | --- | --- | --- | --- | --- |
+   | 1.20, 1.20.1 | `1.20.1` | yes | yes | 1.20.1, with the Forge file |
+   | 1.20.2 | `1.20.2` | yes | yes | yes |
+   | 1.20.3, 1.20.4 | `1.20.4` | yes | yes | 1.20.4 |
+   | 1.20.5, 1.20.6 | `1.20.6` | 1.20.6 | yes | 1.20.6 |
+   | 1.21 to 1.21.4 | `1.21.1` | all but 1.21.2 | yes | all but 1.21.2 |
+   | 1.21.5 to 1.21.8 | `1.21.8` | yes | yes | 1.21.5 and 1.21.8 |
+   | 1.21.9, 1.21.10 | `1.21.10` | yes | yes | 1.21.10 |
+   | 1.21.11 | `1.21.11` | yes | yes | yes |
+   | 26.1 to 26.1.2 | `26.1.2` | yes | yes | 26.1.2 |
+   | 26.2 | `26.2` | yes | yes | yes |
+   | 26.3 | `26.3` | yes | yes | yes |
+
+   The versions left out never had a stable build of that loader.
 
 2. Put it in the server's `mods` folder. On a client it is optional: it adds the singleplayer screen, and the commands and startup runs also work in singleplayer.
 3. Start the server once to create `config/chunkpruner.json`.
 
-Java 17 for 1.20.1, 1.20.2 and 1.20.4, 21 from 1.20.6 to 1.21.11, and 25 from 26.1.2, as Minecraft itself requires. Support for more Minecraft versions is planned in [docs/SUPPORT.md](docs/SUPPORT.md).
+Java 17 up to 1.20.4, 21 from 1.20.5 to 1.21.11, and 25 from 26.1, as Minecraft itself requires. The loader versions are in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Usage
 

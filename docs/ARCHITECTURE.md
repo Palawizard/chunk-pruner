@@ -40,7 +40,7 @@ For 1.20.1, 1.21.1 and 26.3, this section was checked on 2026-11-16 in the decom
 
 Compression ids, from `RegionFileVersion`:
 
-| Id | Meaning | 1.20.1 to 1.20.4 | 1.20.6 to 26.3 |
+| Id | Meaning | 1.20 to 1.20.4 | 1.20.5 to 26.3 |
 |---|---|---|---|
 | 1 | gzip | yes | yes |
 | 2 | zlib (default, `deflate`) | yes | yes |
@@ -50,7 +50,7 @@ Compression ids, from `RegionFileVersion`:
 
 Any other id is unknown to the game and to the engine (K7).
 
-Chunk keys read by the engine, the same on every version (`ChunkSerializer` up to 1.21.1, `SerializableChunkData` from 1.21.8): `xPos` and `zPos` (int, checked against the entry's position), `InhabitedTime` (long), `Status` (string such as `minecraft:full`), and the `structures` compound (K4, below). Section palettes are compounds with `Name` up to 1.21.11 and plain strings from 26.1.2 (the engine does not read them; the test reader does).
+Chunk keys read by the engine, the same on every version (`ChunkSerializer` up to 1.21.1, `SerializableChunkData` from 1.21.2): `xPos` and `zPos` (int, checked against the entry's position), `InhabitedTime` (long), `Status` (string such as `minecraft:full`), and the `structures` compound (K4, below). Section palettes are compounds with `Name` up to 1.21.11 and plain strings from 26.1.2 (the engine does not read them; the test reader does).
 
 An `entities/` entry (`EntityStorage`, same keys on every version) holds `Position` (int array of two, checked against the entry's position), `Entities` (a list of entity compounds, each with its `Passengers` inside it) and `DataVersion`.
 
@@ -58,18 +58,20 @@ An `entities/` entry (`EntityStorage`, same keys on every version) holds `Positi
 
 Checked on 2026-11-16 in the decompiled sources (`DimensionType.getStorageFolder`, `LevelResource`, `PrimaryLevelData`, `ServerPlayer`, the 26.3 file fixes) and in the fixture worlds:
 
-| | 1.20.1 to 1.21.1 | 1.21.8 to 1.21.11 | 26.1.2 to 26.3 |
+| | 1.20 to 1.21.4 | 1.21.5 to 1.21.11 | 26.1 to 26.3 |
 |---|---|---|---|
 | Dimension folders | overworld at the world root, `DIM-1`, `DIM1`, others in `dimensions/<namespace>/<path>/` | same as 1.21.1 | every dimension in `dimensions/<namespace>/<path>/` |
 | Storages in a dimension folder | `region/`, `entities/`, `poi/` | same | same |
 | Player files | `playerdata/<uuid>.dat` (gzip) | same as 1.21.1 | `players/data/<uuid>.dat` (gzip) |
-| World spawn in `level.dat` | `Data.SpawnX`, `SpawnY`, `SpawnZ` (overworld) | same as 1.21.1 on 1.21.8; from 1.21.10 `Data.spawn` with `dimension` and `pos` (int array of 3) | same as 1.21.10 |
+| World spawn in `level.dat` | `Data.SpawnX`, `SpawnY`, `SpawnZ` (overworld) | same as 1.21.1 up to 1.21.8; from 1.21.9 `Data.spawn` with `dimension` and `pos` (int array of 3) | same as 1.21.10 |
 | Host player | `Data.Player` in `level.dat` (singleplayer) | same as 1.21.1 | moved to `players/data/`, `level.dat` keeps `singleplayer_uuid` |
 | Player last position | `Pos` (3 doubles; the vehicle's x and z when riding) and `Dimension` | same | same |
-| Player respawn | `SpawnX`, `SpawnY`, `SpawnZ`, `SpawnDimension` (overworld when absent), `SpawnForced` | `respawn` with `dimension`, `pos` (int array), `yaw`, `pitch`, `forced` (on 1.21.8 `angle` instead of `yaw` and `pitch`, and no `dimension` for the overworld) | same as 1.21.10 |
-| Data version written | 3465 (1.20.1), 3578 (1.20.2), 3700 (1.20.4), 3839 (1.20.6), 3955 (1.21.1) | 4440 (1.21.8), 4556 (1.21.10), 4671 (1.21.11) | 4790 (26.1.2), 4903 (26.2), 5023 (26.3) |
+| Player respawn | `SpawnX`, `SpawnY`, `SpawnZ`, `SpawnDimension` (overworld when absent), `SpawnForced` | `respawn` with `dimension`, `pos` (int array), `yaw`, `pitch`, `forced` (up to 1.21.8 `angle` instead of `yaw` and `pitch`, and no `dimension` for the overworld) | same as 1.21.10 |
+| Data version written | 3463 (1.20), 3465 (1.20.1), 3578 (1.20.2), 3698 (1.20.3), 3700 (1.20.4), 3837 (1.20.5), 3839 (1.20.6), 3953 (1.21), 3955 (1.21.1), 4080 (1.21.2), 4082 (1.21.3), 4189 (1.21.4) | 4325 (1.21.5), 4435 (1.21.6), 4438 (1.21.7), 4440 (1.21.8), 4554 (1.21.9), 4556 (1.21.10), 4671 (1.21.11) | 4786 (26.1), 4788 (26.1.1), 4790 (26.1.2), 4903 (26.2), 5023 (26.3) |
 
-The layout of 26.1.2 to 26.3 comes with data version 4772 (a 26.1 snapshot): `DimensionStorageFileFix` and `PlayerStorageFileFix` move the folders before the game loads an older world, and `LevelDatToSavedDataFileFix` moves the host player out of `level.dat`. The engine picks the layout from `Data.DataVersion` in `level.dat`: 4772 or later uses the folders and player files of the right column. It reads both kinds of spawn and respawn keys, whichever the file has.
+The layout of 26.1 to 26.3 comes with data version 4772 (a 26.1 snapshot): `DimensionStorageFileFix` and `PlayerStorageFileFix` move the folders before the game loads an older world, and `LevelDatToSavedDataFileFix` moves the host player out of `level.dat`. The engine picks the layout from `Data.DataVersion` in `level.dat`: 4772 or later uses the folders and player files of the right column. It reads both kinds of spawn and respawn keys, whichever the file has.
+
+The patches no band compiles against were compared on 2026-12-30 with the version their band compiles against: the text constants of the classes that save chunks, entities, players, tickets and `level.dat`, in the two Minecraft JARs. 1.20, 1.20.3, 1.20.5, 1.21, 1.21.7, 1.21.9, 26.1 and 26.1.1 have the same ones, and 1.21.6 differs by a painting only. 1.21.2 to 1.21.4 and 1.21.5 differ from 1.21.1 and 1.21.8, and their keys are those of the tables here and below (sources of 1.21.2 and 1.21.5).
 
 `session.lock` is taken by `DirectoryLock`: the game writes a snowman character to the file and holds an exclusive `FileChannel.tryLock()` on it while the world is open, on every version.
 
@@ -79,11 +81,11 @@ Checked on 2026-11-16 in the decompiled sources of 1.20.1, 1.21.1 and 26.3 (Moja
 
 Forced chunks (K3), one file per dimension folder, gzip NBT with the saved data in `data` and a `DataVersion` next to it:
 
-| | 1.20.1 to 1.21.1 | 1.21.8 to 1.21.11 | 26.1.2 to 26.3 |
+| | 1.20 to 1.21.4 | 1.21.5 to 1.21.11 | 26.1 to 26.3 |
 |---|---|---|---|
 | File | `data/chunks.dat` (`ForcedChunksSavedData`) | `data/chunks.dat` (`TicketStorage`) | `data/minecraft/chunk_tickets.dat` (`TicketStorage`; `DimensionStorageFileFix` moves `chunks.dat` there) |
 | Vanilla content | `Forced`: long array of packed chunk positions | `tickets`, as from 26.1.2 | `tickets`: list of `{chunk_pos: [x, z], type, level, ticks_left}`; only ticket types with the persist flag are saved (`minecraft:forced` from `/forceload`, `minecraft:portal`) |
-| Loader content | Forge `ForgeForced` and Forge and NeoForge `ModForced`: lists of owners (`Mod` or `Controller`), each with a list of entries holding a `Chunk` long | NeoForge `neo_ticket_data`, as from 26.1.2; Forge 58, 60 and 61 add nothing | NeoForge `neo_ticket_data` (`ForcedChunkManager.OwnedChunks`, written only when a mod forces chunks): a list of `{controller, block_chunks: [{position, tickets}], entity_chunks: [{uuid, tickets}]}`, where `tickets` is `{normal, natural_spawning}`, two long arrays of packed chunk positions |
+| Loader content | Forge `ForgeForced` and Forge and NeoForge `ModForced`: lists of owners (`Mod` or `Controller`), each with a list of entries holding a `Chunk` long | NeoForge `neo_ticket_data`, as from 26.1.2; Forge 55 to 61 add nothing | NeoForge `neo_ticket_data` (`ForcedChunkManager.OwnedChunks`, written only when a mod forces chunks): a list of `{controller, block_chunks: [{position, tickets}], entity_chunks: [{uuid, tickets}]}`, where `tickets` is `{normal, natural_spawning}`, two long arrays of packed chunk positions |
 
 Packed positions follow `ChunkPos.pack`: x in the low 32 bits, z in the high ones. The engine keeps every chunk of `Forced`, of a `Chunk` long under `ForgeForced` or `ModForced`, of every saved ticket, whatever its type, and of the `normal` and `natural_spawning` lists of `neo_ticket_data`. The folder layout gives the file and the keys in it give the content: a world last saved by 1.21.1 still has `Forced` in its `chunks.dat` until 1.21.8 or later saves it again. The NeoForge layout comes from its sources (`neoforge-21.8.57-sources.jar`, `neoforge-21.10.64-sources.jar`, `neoforge-21.11.48-sources.jar`, `neoforge-26.1.2.130-sources.jar`, `neoforge-26.2.0.95-sources.jar` and `neoforge-26.3.0.102-sources.jar`, the same) and is tested on the real 1.21.11 and 26.3 files with such an entry added, not on a file NeoForge wrote. When the file cannot be read, holds any other key in `data`, or one of these keys in another shape, every chunk of the dimension counts as forced and the report warns (`forced-chunks-unknown`).
 
@@ -96,14 +98,14 @@ The structure graph stores, per dimension, the start ids of each chunk and its r
 
 Entities (K5):
 
-| Key | 1.20.1 to 1.20.4 | 1.20.6 and 1.21.1 | 1.21.8 to 26.3 |
+| Key | 1.20 to 1.20.4 | 1.20.5 to 1.21.4 | 1.21.5 to 26.3 |
 |---|---|---|---|
 | Custom name | `CustomName`, a JSON string | `CustomName`, a JSON string | `CustomName`, a text component (a plain string for plain text) |
 | Owner (`TamableAnimal`, `AbstractHorse`) | `Owner`, UUID as int array of four | same | same (`EntityReference`) |
-| Leash | `Leash`: `{UUID}` or `{X, Y, Z}` (`Mob`) | `leash`: `{UUID}` or an int array of three (`Mob` on 1.20.6, `Leashable` on 1.21.1) | same as 1.21.1 |
+| Leash | `Leash`: `{UUID}` or `{X, Y, Z}` (`Mob`) | `leash`: `{UUID}` or an int array of three (`Mob` up to 1.20.6, `Leashable` from 1.21) | same as 1.21.1 |
 | Persistence | `PersistenceRequired` (byte, always written by `Mob`) | same | same |
 | Other marks | `Trusted` (fox), `Brain.memories."minecraft:liked_player"` (allay), `FromBucket` (fish, axolotl), `PlayerCreated` (iron golem) | same | same |
-| Boat ids | `boat`, `chest_boat` | same | one per wood (`oak_boat`, `oak_chest_boat`, ...), `bamboo_raft`, `bamboo_chest_raft` |
+| Boat ids | `boat`, `chest_boat` | same up to 1.21.1, then as from 1.21.5 | one per wood (`oak_boat`, `oak_chest_boat`, ...), `bamboo_raft`, `bamboo_chest_raft` |
 
 `Owner` also exists on projectiles, items, area effect clouds and evoker fangs, where it is not a tamer; only an `Owner` next to `Health` (written by every `LivingEntity`) counts. World generation also places entities that K5 keeps (SPEC section 2, ADR-CP-009), from the structure code (`SwampHutPiece`, `OceanMonumentPieces`, `OceanRuinPieces`, `WoodlandMansionPieces`, the elytra item frame of `EndCityPieces`, `MineshaftPieces`, `EndSpikeFeature`/`SpikeFeature`) and from the entities of the structure templates in the server JAR (`data/minecraft/structures/` up to 1.20.6, `structure/` from 1.21): the same entities in the code and the templates from 1.20.1 to 1.21.10, plus the zombie nautilus ridden by ocean ruin drowned from 1.21.11, and the cushions of abandoned camps on 26.3. The shulkers of end cities are not persistent and keep no chunk. Their chunks are kept like the others. The only leash vanilla adds without a player is the wandering trader's to its llamas (`WanderingTraderSpawner`), which K5 leaves out.
 

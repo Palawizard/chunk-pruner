@@ -108,9 +108,11 @@ Why: running every project on one Java version does not work. Gradle 8.14 runs o
 
 Status: Accepted.
 
-Each band records two ranges in `versions/version-matrix.json`. `bandRange` is every Minecraft patch the band is meant to cover. `declaredRange` is what the band's metadata (`fabric.mod.json`, `mods.toml`, `neoforge.mods.toml`) actually accepts, through `minecraft_version_range` in the band's `gradle.properties`. `declaredRange` starts at the compile target and grows toward `bandRange` one patch at a time, as each patch passes the production-JAR smoke test on every loader of the band. `scripts/build-all-version-bands.ps1` fails when a band's `gradle.properties` and the matrix disagree.
+In `versions/version-matrix.json`, `bandRange` is every Minecraft patch a band is meant to cover, and the `minecraft` list of each of its loaders is what the JAR of that loader actually accepts. A patch joins a list once it passes the production-JAR smoke test on that loader. One fault is not held against a patch: a server that hangs after it saved its world, when it does so without the mod too (Forge 1.21 and 1.21.9, `docs/TESTING.md`). The lists differ between the loaders of a band because a loader may have no stable build for a patch (`docs/SUPPORT.md` names them).
 
-Consequence: until the other patches are smoke tested, a release only installs on the compile target of each band (1.20.1, 1.21.1 and 26.3 for the Tier A bands).
+The metadata (`fabric.mod.json`, `mods.toml`, `neoforge.mods.toml`) gets its range from `minecraft_version_range` in the band's `gradle.properties`, written from the list: one exact version per patch for Forge and NeoForge (`[1.21],[1.21.1]`), the first and the last patch for Fabric (`>=1.21 <=1.21.4`), which has a stable build for every patch. `scripts/build-all-version-bands.ps1` fails when the two disagree, and `scripts/check-release-artifacts.ps1` when a JAR does. The CurseForge upload lists each file for the same patches.
+
+Consequence: CI runs the smoke test on the compile target of each band only. The other patches of a list are proven when they join it, and again before a release (`docs/release-checklist.md`).
 
 Why: a loader refuses a JAR outside its declared range, which is a clear message for the player. Declaring an untested patch instead risks a crash or, worse for this mod, a silent failure on a version it was never run on.
 

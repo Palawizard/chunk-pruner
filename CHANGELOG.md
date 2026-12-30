@@ -6,7 +6,8 @@ All notable changes to Chunk Pruner are listed here. The format follows [Keep a 
 
 ### Added
 
-- Minecraft 1.20.2, 1.20.4, 1.20.6, 1.21.8, 1.21.10, 1.21.11, 26.1.2 and 26.2, on Forge, Fabric and NeoForge.
+- Every Minecraft version from 1.20 to 26.3, on Forge, Fabric and NeoForge. Only the versions that never had a stable build of a loader are left out: 1.20.5 and 1.21.2 on Forge; 1.20.3, 1.20.5, 1.21.2, 1.21.6, 1.21.7, 1.21.9, 26.1 and 26.1.1 on NeoForge. A file covers several versions where the same code runs on them: the one for 1.21.1 installs on 1.21 to 1.21.4, for example.
+- NeoForge for 1.20.1 (47.1), with the Forge file for 1.20.1.
 
 ### Fixed
 
