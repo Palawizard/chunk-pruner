@@ -432,8 +432,15 @@ try {
     }
     Assert-That ($null -eq (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader forge -Minecraft 1.21.8 -Metadata '' })) 'Assert-LoaderFloor leaves the other bands alone'
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Get-MetadataPath')))
+    Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.2) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.2'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.4) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.4'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.6) -eq 'META-INF/neoforge.mods.toml') 'Get-MetadataPath gives neoforge.mods.toml from NeoForge 20.6'
+
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-DisplayTest')))
+    $message = Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "[[mods]]`nmodId = `"chunkpruner`"`n" }
+    Assert-That ($message -like '*no displayTest*') "Assert-DisplayTest refuses metadata without displayTest ($message)"
+    Assert-That ($null -ne (Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "displayTest = `"MATCH_VERSION`"" })) 'Assert-DisplayTest refuses another value'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "[[mods]]`ndisplayTest = `"IGNORE_SERVER_VERSION`"`n" })) 'Assert-DisplayTest accepts IGNORE_SERVER_VERSION'
 
     $message = Get-ErrorMessage { Assert-PackFormats -JarName 'a.jar' -Pack ('{"min_format": 64, "max_format": 94}' | ConvertFrom-Json) }
     Assert-That ($message -like '*starts at format 64 without pack_format*') "Assert-PackFormats refuses an old format without the older fields ($message)"

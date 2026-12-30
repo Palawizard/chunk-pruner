@@ -89,6 +89,16 @@ function Assert-LoaderFloor {
     }
 }
 
+function Assert-DisplayTest {
+    # Forge, and the NeoForge builds that read mods.toml, compare the mods of the client with those of
+    # the server in the multiplayer list. Without this line a server with the mod shows as incompatible
+    # to a client without it, and the reverse.
+    param([string]$JarName, [string]$Metadata)
+    if ($Metadata -notmatch '(?m)^displayTest\s*=\s*"IGNORE_SERVER_VERSION"') {
+        throw "$JarName`: mods.toml has no displayTest = `"IGNORE_SERVER_VERSION`"."
+    }
+}
+
 function Assert-PackFormats {
     # A pack that starts at resource format 64 or lower needs the older fields next to min_format and
     # max_format: without them the game logs an error and drops the mod's pack. From 65 the client
@@ -171,6 +181,7 @@ foreach ($band in (Get-VersionMatrix).bands) {
                 }
                 if ($loaderName -eq 'fabric') { Assert-FabricLoaderFloor -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig }
                 Assert-LoaderFloor -JarName $jar.Name -Loader $loaderName -Minecraft $band.compileTarget -Metadata $metadata
+                if ($metadataPath -eq 'META-INF/mods.toml') { Assert-DisplayTest -JarName $jar.Name -Metadata $metadata }
                 if ($loaderName -eq 'forge') {
                     Assert-ForgeMixinLevel -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig
                 }
