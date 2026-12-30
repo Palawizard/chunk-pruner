@@ -1,6 +1,6 @@
 # Scenarios of the production-JAR smoke test, dot-sourced by prod-smoke.ps1 after common.ps1 and
 # vanilla-server.ps1. They use its variables ($Minecraft, $BandId, $Loader, $modProps, $serverDir,
-# $ServerPort, $RconPort, $rconPassword, $TimeoutMinutes, $OnWindows) and run over five boots of
+# $ServerPort, $RconPort, $rconPassword, $TimeoutMinutes, $AllowHang, $OnWindows) and run over five boots of
 # the same world:
 #   1. S9: the headless join client, a vanilla client without the mod, joins, travels and leaves.
 #      S10: with a dry run scheduled and no dry-run report yet, `schedule prune` is refused.
@@ -82,7 +82,12 @@ function Get-SmokeWorldHashes {
 
 function Invoke-SmokeRefusedBoot {
     # A world whose journal cannot be finished must not load: the server stops before its levels.
-    param([string]$JavaExe, [string[]]$LaunchArgs)
+    # A loader known to hang is killed sooner; the log and the files are checked all the same.
+    param(
+        [string]$JavaExe,
+        [string[]]$LaunchArgs,
+        [int]$WaitSeconds = $(if ($AllowHang) { 120 } else { $TimeoutMinutes * 60 })
+    )
     $journal = Join-Path (Get-SmokeWorld) 'chunkpruner/journal.json'
     Set-Content -LiteralPath $journal -Value '{}' -Encoding ascii
     $before = Get-SmokeWorldHashes
@@ -102,9 +107,7 @@ function Invoke-SmokeRefusedBoot {
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
     $process = Start-Process @startArgs
     try {
-        # A loader known to hang is killed sooner; the log and the files are checked all the same.
-        $minutes = if ($AllowHang) { 2 } else { $TimeoutMinutes }
-        if (-not $process.WaitForExit($minutes * 60000)) {
+        if (-not $process.WaitForExit($WaitSeconds * 1000)) {
             if (-not $AllowHang) { throw "$BandId/$Loader kept running with an unfinished run." }
             Write-Host '  server still running, killing it'
         }

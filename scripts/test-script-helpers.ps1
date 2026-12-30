@@ -371,6 +371,38 @@ try {
     $result = Invoke-FakeRcon -Mode 'stop' -Action { param($Port) $RconPort = $Port; Invoke-Server @serverArgs }
     Assert-That (($result.Error -like '*did not exit in time*') -and $script:serverProcess.HasExited) "Invoke-Server kills and fails a server that ignores the stop command ($($result.Error))"
 
+    $AllowHang = $true
+    $result = Invoke-FakeRcon -Mode 'stop' -Action { param($Port) $RconPort = $Port; Invoke-Server @serverArgs }
+    Assert-That (($null -eq $result.Error) -and $script:serverProcess.HasExited) "Invoke-Server kills and passes such a server with -AllowHang ($($result.Error))"
+
+    # The boot that the mod refuses, on a stand-in that gives a reason or changes a file of the world,
+    # then hangs or exits.
+    foreach ($name in 'Get-SmokeWorld', 'Get-SmokeWorldHashes', 'Invoke-SmokeRefusedBoot') {
+        . ([scriptblock]::Create((Get-FunctionSource 'smoke-scenarios.ps1' $name)))
+    }
+    $refusingServer = Join-Path $dir 'refusing-server.ps1'
+    Set-Content -LiteralPath $refusingServer -Encoding ascii -Value @(
+        'param([string]$Reason, [string]$Change, [int]$Seconds)'
+        'New-Item -ItemType Directory -Path "logs" -Force | Out-Null'
+        'if ($Change -eq "change") { Set-Content -LiteralPath "smokeworld/region/r.0.0.mca" -Value "changed" }'
+        'Set-Content -LiteralPath "logs/latest.log" -Value $(if ($Reason -eq "reason") { "Chunk Pruner: the run could not be finished, so the world is not started: x" } else { "Stopping" })'
+        'Start-Sleep -Seconds $Seconds'
+    )
+    New-Item -ItemType Directory -Path (Join-Path $dir 'smokeworld/region'), (Join-Path $dir 'smokeworld/chunkpruner') -Force | Out-Null
+    foreach ($case in @($false, 'reason', 'keep', 60, 2, '*kept running with an unfinished run*'), @($true, 'reason', 'keep', 60, 10, ''), @($true, 'none', 'keep', 0, 30, '*without the Chunk Pruner reason*'), @($true, 'reason', 'change', 0, 30, '*changed world files*r.0.0.mca*')) {
+        $AllowHang, $reason, $change, $seconds, $wait, $expected = $case
+        Set-Content -LiteralPath (Join-Path $dir 'smokeworld/region/r.0.0.mca') -Value 'region' -Encoding ascii
+        $refusedArgs = @{
+            JavaExe     = (Get-Process -Id $PID).Path
+            LaunchArgs  = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$refusingServer`"", $reason, $change, "$seconds")
+            WaitSeconds = $wait
+        }
+        $message = Get-ErrorMessage { Invoke-SmokeRefusedBoot @refusedArgs }
+        $matching = if ($expected) { $message -like $expected } else { $null -eq $message }
+        Assert-That $matching "the refused boot, -AllowHang $AllowHang, $reason, $change, $seconds s: $(if ($expected) { 'fails' } else { 'passes' }) ($message)"
+    }
+    $AllowHang = $false
+
     # Wait-ServerStopped, used by the fixture scripts, on processes that exit at once.
     function Start-Exit([int]$Code) {
         $exitArgs = @{ FilePath = (Get-Process -Id $PID).Path; ArgumentList = @('-NoProfile', '-Command', "exit $Code"); PassThru = $true }
@@ -468,6 +500,48 @@ try {
         Assert-That (($all -join ' ') -eq ($sorted -join ' ')) "the matrix gives each $loader patch to one band, in order"
         $missing = @($lists | Where-Object { $_.Patches -notcontains $_.Target } | ForEach-Object { $_.Target })
         Assert-That ($missing.Count -eq 0) "each $loader band declares the version it compiles against ($($missing -join ', '))"
+    }
+
+    # The first loader version of each range is one for the first patch of the list.
+    $forgeMajors = @{ '1.20' = 46; '1.20.2' = 48; '1.20.3' = 49; '1.20.6' = 50; '1.21' = 51; '1.21.5' = 55; '1.21.9' = 59; '1.21.11' = 61; '26.1' = 62; '26.2' = 65; '26.3' = 66 }
+    foreach ($band in (Get-VersionMatrix).bands) {
+        $null = $band.bandRange -match '^\[([^,\])]+)(?:,([^\])]+))?([\])])$'
+        $low, $high, $end = $Matches[1], $Matches[2], $Matches[3]
+        if (-not $high) { $high = $low }
+        foreach ($loader in (Get-LoaderNames $band)) {
+            $patches = @($band.loaders.$loader.minecraft)
+            $outside = @($patches | Where-Object { [version]$_ -lt [version]$low -or [version]$_ -gt [version]$high -or ($end -eq ')' -and $_ -eq $high) })
+            Assert-That ($outside.Count -eq 0) "$($band.id) $loader lists patches of its band only ($($outside -join ', '))"
+            if ($loader -eq 'fabric') { continue }
+            $floor = (Get-BandProperties $band.loaders.$loader)['loader_version_range'] -replace '^\[([^,]+),.*$', '$1'
+            $branch = if ($loader -eq 'forge') { "$($forgeMajors[$patches[0]])" } elseif ($patches[0] -like '1.*') { "$([version]$patches[0] | ForEach-Object { "$($_.Minor).$([Math]::Max($_.Build, 0))" })" } else { $patches[0] }
+            Assert-That ($branch -and "$floor." -like "$branch.*") "$($band.id) $loader accepts the loader of $($patches[0]), $branch.x, from $floor"
+            $packFile = Join-Path (Get-BandDirectory $band.loaders.$loader) 'src/main/resources/pack.mcmeta'
+            if (-not (Test-Path -LiteralPath $packFile)) { continue }
+            $pack = (Get-Content -LiteralPath $packFile -Raw | ConvertFrom-Json).pack
+            $highest = @(@($pack.max_format, @($pack.supported_formats)[-1], $pack.pack_format) | Where-Object { $_ })[0]
+            $needed = (Get-FixtureVersion $patches[-1]).DataPack
+            Assert-That (@($highest)[0] -ge $needed) "$($band.id) $loader has a pack.mcmeta up to the data format of $($patches[-1]) ($highest, $needed needed)"
+        }
+    }
+
+    # The jq that lists the CurseForge files, on the matrix and on one with an empty list.
+    if (Get-Command jq -ErrorAction SilentlyContinue) {
+        $workflow = Get-Content -LiteralPath (Join-Path $ProjectRoot '.github/workflows/ci.yml') -Raw
+        $null = $workflow -match "publish=\$\(jq -c '([^']+)' versions/version-matrix\.json\)"
+        $filter = Join-Path $dir 'publish.jq'
+        Set-Content -LiteralPath $filter -Value $Matches[1] -Encoding ascii
+        $matrixFile = Join-Path $ProjectRoot 'versions/version-matrix.json'
+        $listed = Invoke-NativeCapture -FilePath 'jq' -Arguments @('-c', '-f', $filter, $matrixFile)
+        $files = @(($listed.Output | ConvertFrom-Json).include | ForEach-Object { "$($_.artifact) $($_.game)" })
+        $wanted = @(foreach ($band in (Get-VersionMatrix).bands) { foreach ($loader in $band.loaders.PSObject.Properties) { "$($loader.Value.artifact) $($loader.Value.minecraft -join "`n")" } })
+        Assert-That (($files -join '|') -ceq ($wanted -join '|')) "CI uploads each file for the patches of the matrix ($($files.Count) files)"
+        $emptyMatrix = Join-Path $dir 'empty-matrix.json'
+        Set-Content -LiteralPath $emptyMatrix -Encoding ascii -Value '{"bands": [{"id": "x", "compileTarget": "1", "loaders": {"forge": {"artifact": "a", "minecraft": []}}}]}'
+        $listed = Invoke-NativeCapture -FilePath 'jq' -Arguments @('-c', '-f', $filter, $emptyMatrix)
+        Assert-That ($listed.Code -ne 0 -and $listed.Output -like '*x forge lists no Minecraft patch*') "CI refuses a loader without patches ($($listed.Output))"
+    } else {
+        Write-Host 'skip the list of the CurseForge files: jq is not installed'
     }
 
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-MinecraftRange')))
