@@ -46,7 +46,9 @@ class NbtFieldReaderTest {
 
     @ParameterizedTest
     @ValueSource(
-            strings = {"1.20.1", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"
+            strings = {
+                "1.20.1", "1.20.2", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2",
+                "26.3"
             })
     void readsTheRequestedLevelDatFieldsOnly(String world) throws Exception {
         byte[] data = levelDat(world);
