@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Chunk Pruner" width="120" height="120">
+</p>
+
 # Chunk Pruner
 
 ### Deletes unused chunks to reduce Minecraft world size, with dry runs and backups
@@ -6,9 +10,11 @@
 [![Loaders](https://img.shields.io/badge/Loaders-Forge%20%7C%20Fabric%20%7C%20NeoForge-2d6a4f)](docs/SUPPORT.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-![Chunk Pruner screen after a dry run: a prune would remove 3,116 unvisited chunks (12.8 MB) and keep 586](docs/assets/dry-run.png)
+<p align="center">
+  <img src="docs/assets/dry-run.png" alt="Chunk Pruner screen after a dry run: a prune would remove 3,116 unvisited chunks (12.8 MB) and keep 586" width="820">
+</p>
 
-Chunk Pruner is a mod for Forge, NeoForge and Fabric that trims a world by deleting the chunks nobody played in, while the world is not loaded. It runs at server startup, from the singleplayer Edit World screen, or as a command-line tool. Status: beta, first release 0.1.0.
+Chunk Pruner is a Minecraft mod for Forge, NeoForge and Fabric that trims a world by deleting its unused chunks, the ones nobody played in, while the world is not loaded. It runs at server startup, from the singleplayer Edit World screen, or as a command-line tool.
 
 ## Why worlds get big
 
@@ -91,7 +97,7 @@ Use the Java version of the file's Minecraft version (17, 21 or 25). Without `--
 
 ## Status
 
-Beta. Every file is built and tested on its own, on worlds made by the real game for each supported version, and CI runs each release JAR on a real dedicated server before it ships ([docs/TESTING.md](docs/TESTING.md)). Please report a problem in the [issues](https://github.com/Palawizard/chunk-pruner/issues), with the report of the run.
+Stable since 1.0.0. Every file is built and tested on its own, on worlds made by the real game for each supported version, and CI runs each release JAR on a real dedicated server before it ships ([docs/TESTING.md](docs/TESTING.md)). Please report a problem in the [issues](https://github.com/Palawizard/chunk-pruner/issues), with the report of the run.
 
 ## Documentation
 
