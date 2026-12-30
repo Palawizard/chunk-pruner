@@ -66,12 +66,13 @@ function Assert-FabricLoaderFloor {
 }
 
 function Assert-ForgeMixinLevel {
-    # Forge 50 ships Mixin 0.8.5, which stops the server on a JAVA_21 mixin config; Forge 52 reads it.
+    # Forge reads JAVA_21 mixins from 51.0.23: an older one stops the server at startup.
     param([string]$JarName, [string]$Metadata, [object]$MixinConfig)
     if ($MixinConfig.compatibilityLevel -eq 'JAVA_17') { return }
-    if ($Metadata -notmatch '(?m)^loaderVersion\s*=\s*"\[(\d+)[^"]*"') { throw "$JarName`: no lowest Forge version in loaderVersion." }
-    if ([int]$Matches[1] -lt 52) {
-        throw "$JarName accepts Forge $($Matches[1]), which cannot read $($MixinConfig.compatibilityLevel) mixins."
+    if ($Metadata -notmatch '(?m)^loaderVersion\s*=\s*"\[(\d+(\.\d+)*)[^"]*"') { throw "$JarName`: no lowest Forge version in loaderVersion." }
+    $lowest = $Matches[1]
+    if ([version]($lowest + '.0') -lt [version]'51.0.23') {
+        throw "$JarName accepts Forge $lowest, which cannot read $($MixinConfig.compatibilityLevel) mixins."
     }
 }
 
@@ -79,14 +80,34 @@ function Assert-LoaderFloor {
     # The first builds of some loaders have a fault that this mod meets (docs/TESTING.md, In-game
     # scenarios): the metadata must refuse them.
     param([string]$JarName, [string]$Loader, [string]$Minecraft, [string]$Metadata)
-    $floor = @{ 'neoforge 1.20.2' = '20.2.63'; 'neoforge 1.20.4' = '20.4.45'; 'neoforge 1.20.6' = '20.6.10'; 'forge 1.21.10' = '60.0.11' }["$Loader $Minecraft"]
-    if (-not $floor) { return }
-    if ($Metadata -notmatch "(?m)^modId\s*=\s*`"$Loader`"[^\[]*?^versionRange\s*=\s*`"\[([^,`"]+),") { throw "$JarName`: no lowest $Loader version in its dependencies." }
-    $lowest = $Matches[1]
-    $numbers = $lowest -replace '-beta$', ''
-    if ($numbers -notmatch '^\d+(\.\d+)+$' -or [version]$numbers -lt [version]$floor) {
-        throw "$JarName accepts $Loader $lowest, but the builds before $floor have a fault: see docs/TESTING.md."
+    # The first build with the fault, then the first one without it.
+    $faulty = @{ 'neoforge 1.20.2' = '20.2', '20.2.63'; 'neoforge 1.20.4' = '20.4', '20.4.45'; 'neoforge 1.20.6' = '20.6', '20.6.10'; 'forge 1.21.10' = '60.0', '60.0.11' }["$Loader $Minecraft"]
+    if (-not $faulty) { return }
+    if ($Metadata -notmatch "(?m)^modId\s*=\s*`"$Loader`"[^\[]*?^versionRange\s*=\s*`"([^`"]+)`"") { throw "$JarName`: no $Loader version in its dependencies." }
+    $range = $Matches[1]
+    if ($range -notmatch '^\[[^,\[\]()]+,[^,\[\]()]*\)(,\[[^,\[\]()]+,[^,\[\]()]*\))*$') { throw "$JarName`: cannot read its $Loader range $range." }
+    foreach ($part in [regex]::Matches($range, '\[([^,]+),([^)]*)\)')) {
+        $bounds = foreach ($bound in $part.Groups[1].Value, $part.Groups[2].Value) {
+            $numbers = $bound -replace '-beta$', ''
+            if ($numbers -match '^\d+$') { $numbers = "$numbers.0" }
+            if (-not $numbers) { $numbers = '9999.0' }
+            [version]$numbers
+        }
+        if ($bounds[0] -lt [version]$faulty[1] -and $bounds[1] -gt [version]$faulty[0]) {
+            throw "$JarName accepts $Loader $($part.Groups[1].Value), but the builds before $($faulty[1]) have a fault: see docs/TESTING.md."
+        }
     }
+}
+
+function Assert-MinecraftRange {
+    param([string]$JarName, [string]$Loader, [string[]]$Patches, [string]$Metadata)
+    $expected = Get-DeclaredRange -Loader $Loader -Patches $Patches
+    $declared = if ($Loader -eq 'fabric') {
+        ($Metadata | ConvertFrom-Json).depends.minecraft
+    } elseif ($Metadata -match '(?m)^modId\s*=\s*"minecraft"[^\[]*?^versionRange\s*=\s*"([^"]*)"') {
+        $Matches[1]
+    }
+    if ($declared -ne $expected) { throw "$JarName declares Minecraft '$declared', the matrix says '$expected'." }
 }
 
 function Assert-DisplayTest {
@@ -179,6 +200,7 @@ foreach ($band in (Get-VersionMatrix).bands) {
                         if ($mapped -notcontains $class) { throw "$($jar.Name): $($mixinConfig.refmap) has no entry for $class." }
                     }
                 }
+                Assert-MinecraftRange -JarName $jar.Name -Loader $loaderName -Patches $band.loaders.$loaderName.minecraft -Metadata $metadata
                 if ($loaderName -eq 'fabric') { Assert-FabricLoaderFloor -JarName $jar.Name -Metadata $metadata -MixinConfig $mixinConfig }
                 Assert-LoaderFloor -JarName $jar.Name -Loader $loaderName -Minecraft $band.compileTarget -Metadata $metadata
                 if ($metadataPath -eq 'META-INF/mods.toml') { Assert-DisplayTest -JarName $jar.Name -Metadata $metadata }

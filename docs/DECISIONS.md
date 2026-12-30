@@ -106,7 +106,7 @@ Why: running every project on one Java version does not work. Gradle 8.14 runs o
 
 ## ADR-010: Declared Minecraft range
 
-Status: Accepted.
+Status: Superseded by ADR-012.
 
 Each band records two ranges in `versions/version-matrix.json`. `bandRange` is every Minecraft patch the band is meant to cover. `declaredRange` is what the band's metadata (`fabric.mod.json`, `mods.toml`, `neoforge.mods.toml`) actually accepts, through `minecraft_version_range` in the band's `gradle.properties`. `declaredRange` starts at the compile target and grows toward `bandRange` one patch at a time, as each patch passes the production-JAR smoke test on every loader of the band. `scripts/build-all-version-bands.ps1` fails when a band's `gradle.properties` and the matrix disagree.
 
@@ -197,3 +197,17 @@ Status: Accepted (2026-12-16). Amends ADR-007 and ADR-008.
 A `v<version>` tag creates the GitHub release and publishes to CurseForge. The workflow has no Modrinth job, variable or token any more, and the README image lives in `docs/assets/`.
 
 Why: Modrinth withheld the project from its public listing in December 2026. A release that still published there would send files nobody can find, or stop on a project it cannot read.
+
+## ADR-012: Every patch with a stable loader build
+
+Status: Accepted (2026-12-30). Supersedes ADR-010.
+
+In `versions/version-matrix.json`, `bandRange` is every Minecraft patch a band is meant to cover, and the `minecraft` list of each of its loaders is what the JAR of that loader accepts. A patch stays in a list only if it passes the production-JAR smoke test on that loader. The lists differ between the loaders of a band because a loader may have no stable build for a patch; `docs/SUPPORT.md` names these patches.
+
+A server that hangs after it saved its world does not keep a patch out when it hangs without the mod too. That is the case of Forge 1.21 and 1.21.9 (`docs/TESTING.md`, Proven patches).
+
+The metadata (`fabric.mod.json`, `mods.toml`, `neoforge.mods.toml`) gets its range from `minecraft_version_range` in the band's `gradle.properties`, written from the list: one exact version per patch for Forge and NeoForge (`[1.21],[1.21.1]`), the first and the last patch for Fabric (`>=1.21 <=1.21.4`), which has a stable build for every patch. `scripts/build-all-version-bands.ps1` fails when the two disagree, and `scripts/check-release-artifacts.ps1` when a JAR does. The CurseForge upload lists each file for the same patches.
+
+Consequence: CI runs the smoke test on the compile target of each band only. The other patches are proven when they join a list, and again before a release when the code that runs on the server has changed since (`docs/release-checklist.md`).
+
+Why: the reason of ADR-010 stands, a loader refuses a JAR outside its declared range, which is clearer for the player than an untested version. With one patch per band, a player on 1.21.4 or 1.20 found no file at all although the same code runs there.

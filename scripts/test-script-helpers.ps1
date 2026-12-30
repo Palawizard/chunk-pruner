@@ -313,6 +313,10 @@ try {
     }
     Test-Boot @{ Killed = $true; ExitCode = 137 } @('*did not exit in time after the stop command*') 'fails a server killed after the stop command'
     Test-Boot @{ Killed = $true; ExitCode = $null } @('*did not exit in time*', '*still running after being killed*') 'reports a server that survived the kill'
+    Test-Boot @{ Killed = $true; ExitCode = 137; HangAllowed = $true } @() 'passes a killed server whose loader is known to hang'
+    Test-Boot @{ Killed = $true; ExitCode = 137; HangAllowed = $true; Log = $bootLog.Replace('All dimensions are saved', '') } @('*did not finish saving the world*') 'fails such a server when it did not save its world'
+    Test-Boot @{ Killed = $true; ExitCode = $null; HangAllowed = $true } @('*still running after being killed*') 'reports such a server when it survived the kill'
+    Test-Boot @{ ExitCode = 1; HangAllowed = $true } @('*exited with code 1 after the stop command*') 'fails such a server on a non-zero exit code'
     Test-Boot @{ ExitCode = 1 } @('*exited with code 1 after the stop command*') 'fails a non-zero exit code'
     Test-Boot @{ Log = $bootLog.Replace('All dimensions are saved', '') } @('*did not finish saving the world*') 'fails a server that did not save its world'
     Test-Boot @{ ScenarioError = 'scenario error'; RconError = 'refused'; Killed = $true; ExitCode = 137 } @('scenario error', '*could not be stopped over RCON: refused') 'keeps the scenario error when the server cannot be stopped'
@@ -367,6 +371,38 @@ try {
     $result = Invoke-FakeRcon -Mode 'stop' -Action { param($Port) $RconPort = $Port; Invoke-Server @serverArgs }
     Assert-That (($result.Error -like '*did not exit in time*') -and $script:serverProcess.HasExited) "Invoke-Server kills and fails a server that ignores the stop command ($($result.Error))"
 
+    $AllowHang = $true
+    $result = Invoke-FakeRcon -Mode 'stop' -Action { param($Port) $RconPort = $Port; Invoke-Server @serverArgs }
+    Assert-That (($null -eq $result.Error) -and $script:serverProcess.HasExited) "Invoke-Server kills and passes such a server with -AllowHang ($($result.Error))"
+
+    # The boot that the mod refuses, on a stand-in that gives a reason or changes a file of the world,
+    # then hangs or exits.
+    foreach ($name in 'Get-SmokeWorld', 'Get-SmokeWorldHashes', 'Invoke-SmokeRefusedBoot') {
+        . ([scriptblock]::Create((Get-FunctionSource 'smoke-scenarios.ps1' $name)))
+    }
+    $refusingServer = Join-Path $dir 'refusing-server.ps1'
+    Set-Content -LiteralPath $refusingServer -Encoding ascii -Value @(
+        'param([string]$Reason, [string]$Change, [int]$Seconds)'
+        'New-Item -ItemType Directory -Path "logs" -Force | Out-Null'
+        'if ($Change -eq "change") { Set-Content -LiteralPath "smokeworld/region/r.0.0.mca" -Value "changed" }'
+        'Set-Content -LiteralPath "logs/latest.log" -Value $(if ($Reason -eq "reason") { "Chunk Pruner: the run could not be finished, so the world is not started: x" } else { "Stopping" })'
+        'Start-Sleep -Seconds $Seconds'
+    )
+    New-Item -ItemType Directory -Path (Join-Path $dir 'smokeworld/region'), (Join-Path $dir 'smokeworld/chunkpruner') -Force | Out-Null
+    foreach ($case in @($false, 'reason', 'keep', 60, 2, '*kept running with an unfinished run*'), @($true, 'reason', 'keep', 60, 20, ''), @($true, 'none', 'keep', 0, 30, '*without the Chunk Pruner reason*'), @($true, 'reason', 'change', 0, 30, '*changed world files*r.0.0.mca*')) {
+        $AllowHang, $reason, $change, $seconds, $wait, $expected = $case
+        Set-Content -LiteralPath (Join-Path $dir 'smokeworld/region/r.0.0.mca') -Value 'region' -Encoding ascii
+        $refusedArgs = @{
+            JavaExe     = (Get-Process -Id $PID).Path
+            LaunchArgs  = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$refusingServer`"", $reason, $change, "$seconds")
+            WaitSeconds = $wait
+        }
+        $message = Get-ErrorMessage { Invoke-SmokeRefusedBoot @refusedArgs }
+        $matching = if ($expected) { $message -like $expected } else { $null -eq $message }
+        Assert-That $matching "the refused boot, -AllowHang $AllowHang, $reason, $change, $seconds s: $(if ($expected) { 'fails' } else { 'passes' }) ($message)"
+    }
+    $AllowHang = $false
+
     # Wait-ServerStopped, used by the fixture scripts, on processes that exit at once.
     function Start-Exit([int]$Code) {
         $exitArgs = @{ FilePath = (Get-Process -Id $PID).Path; ArgumentList = @('-NoProfile', '-Command', "exit $Code"); PassThru = $true }
@@ -420,6 +456,8 @@ try {
     Assert-That ($message -like '*accepts Forge 50*') "Assert-ForgeMixinLevel refuses JAVA_21 mixins on Forge 50 ($message)"
     Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata $forge50 -MixinConfig $java17 })) 'Assert-ForgeMixinLevel accepts JAVA_17 mixins there'
     Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata ($forge50 -replace '50', '52') -MixinConfig $java21 })) 'Assert-ForgeMixinLevel accepts JAVA_21 mixins from Forge 52'
+    Assert-That ($null -ne (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata ($forge50 -replace '50', '51.0.22') -MixinConfig $java21 })) 'Assert-ForgeMixinLevel refuses them on Forge 51.0.22'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata ($forge50 -replace '50', '51.0.23') -MixinConfig $java21 })) 'Assert-ForgeMixinLevel accepts them on Forge 51.0.23'
     Assert-That ($null -ne (Get-ErrorMessage { Assert-ForgeMixinLevel -JarName 'a.jar' -Metadata 'modLoader = "javafml"' -MixinConfig $java21 })) 'Assert-ForgeMixinLevel refuses a metadata file without a lowest version'
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-LoaderFloor')))
     foreach ($case in @('neoforge', '1.20.2', '20.2.62-beta', '20.2.63-beta'), @('neoforge', '1.20.4', '20.4', '20.4.45-beta'), @('neoforge', '1.20.6', '20.6.9-beta', '20.6.10-beta'), @('forge', '1.21.10', '60', '60.0.11')) {
@@ -430,11 +468,90 @@ try {
         Assert-That ($null -eq (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader $loader -Minecraft $minecraft -Metadata ($dependencies -creplace 'RANGE', $lowest) })) "Assert-LoaderFloor accepts $loader $lowest"
         Assert-That ($null -ne (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader $loader -Minecraft $minecraft -Metadata 'modLoader = "javafml"' })) "Assert-LoaderFloor refuses $loader metadata without a range"
     }
+    foreach ($case in @('[59,60),[60.0.11,)', $true), @('[59,60.0.5),[60.0.11,)', $false), @('[59,)', $false), @('[59,60),[60.0.10,)', $false), @('[59,60),60.0.11', $false)) {
+        $range, $accepted = $case
+        $message = Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader forge -Minecraft 1.21.10 -Metadata "modId = `"forge`"`nversionRange = `"$range`"`n" }
+        Assert-That (($null -eq $message) -eq $accepted) "Assert-LoaderFloor $(if ($accepted) { 'accepts' } else { 'refuses' }) forge $range for 1.21.10 ($message)"
+    }
     Assert-That ($null -eq (Get-ErrorMessage { Assert-LoaderFloor -JarName 'a.jar' -Loader forge -Minecraft 1.21.8 -Metadata '' })) 'Assert-LoaderFloor leaves the other bands alone'
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Get-MetadataPath')))
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.2) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.2'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.4) -eq 'META-INF/mods.toml') 'Get-MetadataPath gives mods.toml for NeoForge 20.4'
     Assert-That ((Get-MetadataPath -Loader neoforge -Minecraft 1.20.6) -eq 'META-INF/neoforge.mods.toml') 'Get-MetadataPath gives neoforge.mods.toml from NeoForge 20.6'
+
+    Assert-That ((Get-DeclaredRange -Loader forge -Patches '1.21', '1.21.1', '1.21.3') -eq '[1.21],[1.21.1],[1.21.3]') 'Get-DeclaredRange lists each patch for Forge'
+    Assert-That ((Get-DeclaredRange -Loader neoforge -Patches '1.20.2') -eq '[1.20.2]') 'Get-DeclaredRange gives a single patch for NeoForge'
+    Assert-That ((Get-DeclaredRange -Loader fabric -Patches '1.20.2') -eq '1.20.2') 'Get-DeclaredRange gives a single patch for Fabric'
+    Assert-That ((Get-DeclaredRange -Loader fabric -Patches '26.1', '26.1.1', '26.1.2') -eq '>=26.1 <=26.1.2') 'Get-DeclaredRange gives the first and last patch for Fabric'
+    $message = Get-ErrorMessage { Get-DeclaredRange -Loader fabric -Patches '1.21.1', '1.21.3' }
+    Assert-That ($message -like '*a patch is missing in between*') "Get-DeclaredRange refuses a hole for Fabric ($message)"
+    $targets = @((Get-VersionMatrix).bands | ForEach-Object { $_.compileTarget })
+    $worlds = Get-Content -LiteralPath (Join-Path $ProjectRoot '.github/workflows/ci.yml') | Where-Object { $_ -match "^\s+minecraft: \[('.+')\]$" } | Select-Object -First 1
+    $worldVersions = @([regex]::Matches($worlds, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+    Assert-That (($worldVersions -join ' ') -eq ($targets -join ' ')) "the fixture worlds job of CI covers every band ($($worldVersions -join ', '))"
+    $fixtures = Join-Path $ProjectRoot 'core/src/test/fixtures/worlds'
+    $worldLists = Get-Content -LiteralPath (Join-Path $ProjectRoot 'core/src/test/java/fr/palawi/chunkpruner/core/fixture/FixtureWorlds.java') -Raw
+    $missing = @($targets | ForEach-Object { $_, "$_-keep" } | Where-Object { -not (Test-Path -LiteralPath (Join-Path $fixtures $_)) -or -not $worldLists.Contains("`"$_`"") })
+    Assert-That ($missing.Count -eq 0) "every band has its two committed worlds, listed in FixtureWorlds ($($missing -join ', '))"
+    foreach ($loader in 'forge', 'fabric', 'neoforge') {
+        $lists = @((Get-VersionMatrix).bands | Where-Object { $_.loaders.$loader } | ForEach-Object { [pscustomobject]@{ Target = $_.compileTarget; Patches = @($_.loaders.$loader.minecraft) } })
+        $all = @($lists | ForEach-Object { $_.Patches })
+        $sorted = @($all | Sort-Object -Property { [version]$_ } -Unique)
+        Assert-That (($all -join ' ') -eq ($sorted -join ' ')) "the matrix gives each $loader patch to one band, in order"
+        $missing = @($lists | Where-Object { $_.Patches -notcontains $_.Target } | ForEach-Object { $_.Target })
+        Assert-That ($missing.Count -eq 0) "each $loader band declares the version it compiles against ($($missing -join ', '))"
+    }
+
+    # The first loader version of each range is one for the first patch of the list.
+    $forgeMajors = @{ '1.20' = 46; '1.20.2' = 48; '1.20.3' = 49; '1.20.6' = 50; '1.21' = 51; '1.21.5' = 55; '1.21.9' = 59; '1.21.11' = 61; '26.1' = 62; '26.2' = 65; '26.3' = 66 }
+    foreach ($band in (Get-VersionMatrix).bands) {
+        $null = $band.bandRange -match '^\[([^,\])]+)(?:,([^\])]+))?([\])])$'
+        $low, $high, $end = $Matches[1], $Matches[2], $Matches[3]
+        if (-not $high) { $high = $low }
+        foreach ($loader in (Get-LoaderNames $band)) {
+            $patches = @($band.loaders.$loader.minecraft)
+            $outside = @($patches | Where-Object { [version]$_ -lt [version]$low -or [version]$_ -gt [version]$high -or ($end -eq ')' -and $_ -eq $high) })
+            Assert-That ($outside.Count -eq 0) "$($band.id) $loader lists patches of its band only ($($outside -join ', '))"
+            if ($loader -eq 'fabric') { continue }
+            $floor = (Get-BandProperties $band.loaders.$loader)['loader_version_range'] -replace '^\[([^,]+),.*$', '$1'
+            $branch = if ($loader -eq 'forge') { "$($forgeMajors[$patches[0]])" } elseif ($patches[0] -like '1.*') { "$([version]$patches[0] | ForEach-Object { "$($_.Minor).$([Math]::Max($_.Build, 0))" })" } else { $patches[0] }
+            Assert-That ($branch -and "$floor." -like "$branch.*") "$($band.id) $loader accepts the loader of $($patches[0]), $branch.x, from $floor"
+            $packFile = Join-Path (Get-BandDirectory $band.loaders.$loader) 'src/main/resources/pack.mcmeta'
+            if (-not (Test-Path -LiteralPath $packFile)) { continue }
+            $pack = (Get-Content -LiteralPath $packFile -Raw | ConvertFrom-Json).pack
+            $highest = @(@($pack.max_format, @($pack.supported_formats)[-1], $pack.pack_format) | Where-Object { $_ })[0]
+            $needed = (Get-FixtureVersion $patches[-1]).DataPack
+            Assert-That (@($highest)[0] -ge $needed) "$($band.id) $loader has a pack.mcmeta up to the data format of $($patches[-1]) ($highest, $needed needed)"
+        }
+    }
+
+    # The jq that lists the CurseForge files, on the matrix and on one with an empty list.
+    if (Get-Command jq -ErrorAction SilentlyContinue) {
+        $workflow = Get-Content -LiteralPath (Join-Path $ProjectRoot '.github/workflows/ci.yml') -Raw
+        $null = $workflow -match "publish=\$\(jq -c '([^']+)' versions/version-matrix\.json\)"
+        $filter = Join-Path $dir 'publish.jq'
+        Set-Content -LiteralPath $filter -Value $Matches[1] -Encoding ascii
+        $matrixFile = Join-Path $ProjectRoot 'versions/version-matrix.json'
+        $listed = Invoke-NativeCapture -FilePath 'jq' -Arguments @('-c', '-f', $filter, $matrixFile)
+        $files = @(($listed.Output | ConvertFrom-Json).include | ForEach-Object { "$($_.artifact) $($_.game)" })
+        $wanted = @(foreach ($band in (Get-VersionMatrix).bands) { foreach ($loader in $band.loaders.PSObject.Properties) { "$($loader.Value.artifact) $($loader.Value.minecraft -join "`n")" } })
+        Assert-That (($files -join '|') -ceq ($wanted -join '|')) "CI uploads each file for the patches of the matrix ($($files.Count) files)"
+        $emptyMatrix = Join-Path $dir 'empty-matrix.json'
+        Set-Content -LiteralPath $emptyMatrix -Encoding ascii -Value '{"bands": [{"id": "x", "compileTarget": "1", "loaders": {"forge": {"artifact": "a", "minecraft": []}}}]}'
+        $listed = Invoke-NativeCapture -FilePath 'jq' -Arguments @('-c', '-f', $filter, $emptyMatrix)
+        Assert-That ($listed.Code -ne 0 -and $listed.Output -like '*x forge lists no Minecraft patch*') "CI refuses a loader without patches ($($listed.Output))"
+    } else {
+        Write-Host 'skip the list of the CurseForge files: jq is not installed'
+    }
+
+    . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-MinecraftRange')))
+    $toml = "[[dependencies.chunkpruner]]`nmodId = `"forge`"`nversionRange = `"[46,)`"`n[[dependencies.chunkpruner]]`nmodId = `"minecraft`"`nmandatory = true`nversionRange = `"[1.20],[1.20.1]`"`n"
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-MinecraftRange -JarName 'a.jar' -Loader forge -Patches '1.20', '1.20.1' -Metadata $toml })) 'Assert-MinecraftRange accepts the range of the matrix'
+    $message = Get-ErrorMessage { Assert-MinecraftRange -JarName 'a.jar' -Loader forge -Patches '1.20.1' -Metadata $toml }
+    Assert-That ($message -like "*declares Minecraft '?1.20?,?1.20.1?', the matrix says*") "Assert-MinecraftRange refuses another range ($message)"
+    $fabric = '{"depends": {"fabricloader": ">=0.15.0", "minecraft": ">=1.20 <=1.20.1"}}'
+    Assert-That ($null -eq (Get-ErrorMessage { Assert-MinecraftRange -JarName 'a.jar' -Loader fabric -Patches '1.20', '1.20.1' -Metadata $fabric })) 'Assert-MinecraftRange reads fabric.mod.json'
+    Assert-That ($null -ne (Get-ErrorMessage { Assert-MinecraftRange -JarName 'a.jar' -Loader fabric -Patches '1.20.1' -Metadata $fabric })) 'Assert-MinecraftRange refuses another Fabric range'
 
     . ([scriptblock]::Create((Get-FunctionSource 'check-release-artifacts.ps1' 'Assert-DisplayTest')))
     $message = Get-ErrorMessage { Assert-DisplayTest -JarName 'a.jar' -Metadata "[[mods]]`nmodId = `"chunkpruner`"`n" }
