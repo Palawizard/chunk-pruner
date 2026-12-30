@@ -90,9 +90,9 @@ function Assert-LoaderFloor {
 }
 
 function Assert-DisplayTest {
-    # Forge, and the NeoForge builds that read mods.toml, compare the mods of the client with those of
-    # the server in the multiplayer list. Without this line a server with the mod shows as incompatible
-    # to a client without it, and the reverse.
+    # Forge, NeoForge 20.2 and the first builds of NeoForge 20.4 compare the mods of the client with
+    # those of the server in the multiplayer list. Without this line a server with the mod shows as
+    # incompatible to a client without it, and the reverse.
     param([string]$JarName, [string]$Metadata)
     if ($Metadata -notmatch '(?m)^displayTest\s*=\s*"IGNORE_SERVER_VERSION"') {
         throw "$JarName`: mods.toml has no displayTest = `"IGNORE_SERVER_VERSION`"."
