@@ -6,9 +6,9 @@ Side: required on the server and in singleplayer; optional on the client, where 
 
 ## Policy
 
-- A band compiles against the newest Minecraft patch in its range.
-- For every loader, the JARs together accept every patch from 1.20 to the latest release that has a stable build of the loader, and no patch is accepted by two JARs. The patches left out are listed below. A band may leave out a loader that another band covers.
-- A JAR only accepts the patches that passed the production-JAR smoke test on its loader (ADR-010).
+- A band compiles against one patch of its range, its `compileTarget` in `versions/version-matrix.json`.
+- For every loader, the JARs together accept every patch from 1.20 to 26.3 that has a stable build of the loader, and no patch is accepted by two JARs. The patches left out are listed below. A band may leave out a loader that another band covers.
+- A JAR only accepts the patches that passed the production-JAR smoke test on its loader (ADR-012).
 - A band is split when the APIs the mod uses differ inside its range. Bands are defined in `versions/version-matrix.json`, which the build, smoke and release tooling all read.
 - Snapshots, pre-releases and release candidates are never published. A new release is ported once its loaders have stable builds.
 
@@ -36,13 +36,14 @@ Patches left out, because the loader never had a stable build for them:
 | Loader | Patches | Builds that exist |
 |---|---|---|
 | Forge | 1.20.5, 1.21.2 | none |
+| NeoForge | 1.20 | none |
 | NeoForge | 1.20.3, 1.20.5, 1.21.2, 1.21.6, 1.21.7, 1.21.9, 26.1, 26.1.1 | beta only |
 
 Loader versions were checked on 2026-10-31 against the Fabric meta API, the Forge Maven and the NeoForge Maven, and the 26.x rows again on 2026-12-18. Minecraft 26.4 and 26.4.1 are released, but their band waits for a stable NeoForge build. Re-check every row before each release.
 
 1.20.2 is a band of its own because the singleplayer screen of the later bands does not run on it: `EditWorldScreen` still places its buttons as on 1.20.1, and `BackupConfirmScreen` still takes the parent screen (checked in the decompiled sources on 2026-12-24).
 
-The 26.1 patches are a band of their own because the code of 26.2 does not compile on them: `setScreen` is still a method of `Minecraft` there (checked on 2026-12-17). The bands are built and tested in CI on 26.1.2.
+The 26.1 patches are a band of their own because the code of 26.2 does not compile on them: `setScreen` is still a method of `Minecraft` there (checked on 2026-12-17). The band is built, and tested in CI, on 26.1.2.
 
 ## Priority
 
