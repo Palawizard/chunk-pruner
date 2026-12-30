@@ -4,7 +4,7 @@ plugins {
 }
 
 // The NeoForge build of the screen driver (ModDevGradle), built with that NeoForge band's Gradle
-// wrapper: -Pminecraft=1.20.4 or later.
+// wrapper: -Pminecraft=1.20.2 or later.
 ext.driverLoader = 'neoforge'
 apply from: '../driver.gradle'
 
@@ -12,6 +12,17 @@ repositories {
     mavenCentral()
 }
 
+// ModDevGradle cannot set up NeoForge 20.2: that band names a NeoForm version, as in its own build.
+dependencies {
+    if (band.neoform_version) {
+        compileOnly "net.neoforged.fancymodloader:language-java:${band.fml_version}"
+    }
+}
+
 neoForge {
-    version = band.neo_version
+    if (band.neoform_version) {
+        neoFormVersion = band.neoform_version
+    } else {
+        version = band.neo_version
+    }
 }

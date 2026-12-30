@@ -29,8 +29,9 @@ dependencies {
 }
 
 // The driver itself, what differs between versions (its own sources, or those of the version the
-// band shares its code with), and the Fabric entry point and metadata.
-def gameVersion = file("src/mc${mcVersion}").exists() ? mcVersion : (band.common_version ?: mcVersion)
+// band shares its code with), and the Fabric entry point and metadata. 1.20.2 has its own band code,
+// but the driver runs there as on 1.20.1.
+def gameVersion = file("src/mc${mcVersion}").exists() ? mcVersion : (band.common_version ?: '1.20.1')
 sourceSets.main.java.srcDirs "src/mc${gameVersion}/java", 'src/fabric/java'
 sourceSets.main.resources.srcDirs 'src/fabric/resources'
 
